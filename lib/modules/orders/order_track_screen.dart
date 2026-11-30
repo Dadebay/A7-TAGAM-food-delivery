@@ -1,6 +1,8 @@
+import 'widgets/order_delivery_window.dart';
+import '../../core/services/analytics_service.dart';
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
@@ -42,6 +44,7 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
   @override
   void initState() {
     super.initState();
+    AnalyticsService.instance.screen('order_track');
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => context.read<OrderProvider>().refreshTracking(widget.orderId),
     );
@@ -300,7 +303,10 @@ class _BottomSheetState extends State<_BottomSheet> {
                 ),
               ),
               const SizedBox(height: 16),
-              if (order.status.isOpen && order.etaMinutesLow != null)
+              OrderDeliveryWindow(order: order, strings: s),
+              if (order.status.isOpen &&
+                  !order.isPreparationPending &&
+                  order.etaMinutesLow != null)
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(

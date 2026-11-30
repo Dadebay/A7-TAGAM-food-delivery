@@ -9,7 +9,47 @@
       "cwd": "${workspaceFolder}",
       "deviceId": "RFCW504Z11B",
       "toolArgs": [
-        "--dart-define=USE_MOCK_DATA=false"
+        "--dart-define=USE_MOCK_DATA=false",
+        "--dart-define=API_BASE_URL=https://a7-tagam.com.tm/api/v1/",
+        "--dart-define=API_FALLBACK_URL="
+      ]
+    },
+    {
+      "name": "A7-tagam · Android phone · LOCAL database",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "cwd": "${workspaceFolder}",
+      "deviceId": "RFCW504Z11B",
+      "preLaunchTask": "AlowAlow: Android API tunnel",
+      "toolArgs": [
+        "--dart-define=USE_MOCK_DATA=false",
+        "--dart-define=API_BASE_URL=http://127.0.0.1:4000/api/v1/",
+        "--dart-define=API_FALLBACK_URL="
+      ]
+    },
+    {
+      "name": "A7-tagam · Android emulator · LOCAL database",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "cwd": "${workspaceFolder}",
+      "toolArgs": [
+        "--dart-define=USE_MOCK_DATA=false",
+        "--dart-define=API_BASE_URL=http://10.0.2.2:4000/api/v1/",
+        "--dart-define=API_FALLBACK_URL="
+      ]
+    },
+    {
+      "name": "A7-tagam · iOS simulator / macOS · LOCAL database",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "cwd": "${workspaceFolder}",
+      "toolArgs": [
+        "--dart-define=USE_MOCK_DATA=false",
+        "--dart-define=API_BASE_URL=http://127.0.0.1:4000/api/v1/",
+        "--dart-define=API_FALLBACK_URL="
       ]
     },
     {
@@ -19,7 +59,9 @@
       "program": "lib/main.dart",
       "cwd": "${workspaceFolder}",
       "toolArgs": [
-        "--dart-define=USE_MOCK_DATA=false"
+        "--dart-define=USE_MOCK_DATA=false",
+        "--dart-define=API_BASE_URL=https://a7-tagam.com.tm/api/v1/",
+        "--dart-define=API_FALLBACK_URL="
       ]
     },
     {
@@ -29,7 +71,9 @@
       "program": "lib/main.dart",
       "cwd": "${workspaceFolder}",
       "toolArgs": [
-        "--dart-define=USE_MOCK_DATA=false"
+        "--dart-define=USE_MOCK_DATA=false",
+        "--dart-define=API_BASE_URL=https://a7-tagam.com.tm/api/v1/",
+        "--dart-define=API_FALLBACK_URL="
       ]
     },
     {
@@ -39,7 +83,9 @@
       "program": "lib/main.dart",
       "cwd": "${workspaceFolder}",
       "toolArgs": [
-        "--dart-define=USE_MOCK_DATA=false"
+        "--dart-define=USE_MOCK_DATA=false",
+        "--dart-define=API_BASE_URL=https://a7-tagam.com.tm/api/v1/",
+        "--dart-define=API_FALLBACK_URL="
       ]
     }
   ]

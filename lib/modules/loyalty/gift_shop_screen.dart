@@ -1,6 +1,7 @@
+import '../../core/services/analytics_service.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:provider/provider.dart';
 
@@ -34,6 +35,7 @@ class _GiftShopScreenState extends State<GiftShopScreen> {
   @override
   void initState() {
     super.initState();
+    AnalyticsService.instance.screen('gift_shop');
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final loyalty = context.read<LoyaltyProvider>();

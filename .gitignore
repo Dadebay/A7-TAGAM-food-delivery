@@ -32,6 +32,9 @@ migrate_working_dir/
 .pub/
 /build/
 /coverage/
+/.claude/completions/
+/.claude/sessions/
+**/node_modules/
 
 # Symbolication related
 app.*.symbols

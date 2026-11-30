@@ -1,0 +1,8 @@
+{
+  "name": "a7-panda-order-scene",
+  "private": true,
+  "type": "module",
+  "scripts": { "render": "node render.mjs" },
+  "dependencies": { "three": "0.186.0" },
+  "devDependencies": { "playwright": "1.65.1" }
+}

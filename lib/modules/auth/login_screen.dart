@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import '../../core/services/analytics_service.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:provider/provider.dart';
@@ -51,6 +52,7 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   void initState() {
     super.initState();
+    AnalyticsService.instance.screen('login');
     _name.addListener(_onFieldChanged);
     _phone.addListener(_onFieldChanged);
     _code.addListener(_onFieldChanged);
@@ -65,6 +67,22 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   void _onFieldChanged() => setState(() {});
+
+  Future<void> _requestCode(BuildContext context, AppStrings s) async {
+    final auth = context.read<AuthProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await auth.requestCode('+993${_phone.text}', name: _name.text);
+    if (ok || !auth.smsUnavailable) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(s.smsUnavailable),
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 6),
+        ),
+      );
+  }
 
   bool get _phoneValid => _phone.text.length == _phoneDigits;
   bool get _nameValid => _name.text.trim().isNotEmpty;
@@ -203,12 +221,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                         ? () => _verify(auth)
                                         : null)
                                   : (_phoneValid && _nameValid
-                                        ? () => context
-                                              .read<AuthProvider>()
-                                              .requestCode(
-                                                '+993${_phone.text}',
-                                                name: _name.text,
-                                              )
+                                        ? () => _requestCode(context, s)
                                         : null),
                             ),
                             if (!onCodeStage && auth.requestError != null) ...[

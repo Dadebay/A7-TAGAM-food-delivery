@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:provider/provider.dart';
 
@@ -82,7 +82,10 @@ class _HomeScreenState extends State<HomeScreen> {
     // results the customer can no longer see or change.
     if (_category != null) setState(() => _category = null);
     _searchDebounce = Timer(const Duration(milliseconds: 700), () {
-      AnalyticsService.instance.search(normalized);
+      AnalyticsService.instance.search(
+        normalized,
+        resultCount: context.read<CatalogProvider>().forCategory(null).length,
+      );
     });
   }
 
@@ -175,7 +178,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         if (catalog.query.isEmpty) ...[
                           SliverToBoxAdapter(
                             child: Padding(
-                              padding: const EdgeInsets.only(top: 8),
+                              padding: EdgeInsets.zero,
                               child: Column(
                                 children: [
                                   if (banners.isNotEmpty)
@@ -185,8 +188,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                       // grow with the glass rather than sit
                                       // as a phone-sized strip on a tablet.
                                       height: Responsive.isCompact(context)
-                                          ? 240
-                                          : 340,
+                                          ? 220
+                                          : 320,
                                     ),
                                   // The cafe strip sits between the banner
                                   // and the menu, so switching cafe never
@@ -215,16 +218,21 @@ class _HomeScreenState extends State<HomeScreen> {
                                       onShowAll: () =>
                                           setState(() => _category = null),
                                     ),
-                                    _CategoryChips(
-                                      categories: catalog.categories,
-                                      selected: _category,
-                                      popularLabel: s.categoryPopular,
-                                      onSelect: (id) {
-                                        setState(() => _category = id);
-                                        AnalyticsService.instance
-                                            .categorySelected(id);
-                                      },
-                                    ),
+                                    if (catalog.categories.length > 1)
+                                      _CategoryChips(
+                                        categories: catalog.categories,
+                                        selected: _category,
+                                        popularLabel: s.categoryPopular,
+                                        onSelect: (id) {
+                                          setState(
+                                            () => _category = _category == id
+                                                ? null
+                                                : id,
+                                          );
+                                          AnalyticsService.instance
+                                              .categorySelected(_category);
+                                        },
+                                      ),
                                   ],
                                   const SizedBox(height: 6),
                                 ],

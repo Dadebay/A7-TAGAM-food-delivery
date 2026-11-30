@@ -132,7 +132,7 @@ class CatalogRepository {
         // `prepMinutes` has been on the model all along but nothing ever
         // filled it from the API — only the demo catalogue did.
         prepMinutes: (json['preparationMinutes'] as num?)?.toInt(),
-        loyaltyPoints: (json['loyaltyPoints'] as num?)?.toInt(),
+        loyaltyPoints: json['loyaltyPoints'] as num?,
       );
     }).toList();
     assert(() {

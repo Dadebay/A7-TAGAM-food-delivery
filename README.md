@@ -28,6 +28,40 @@ flutter run --dart-define=USE_MOCK_DATA=true
 
 The mock SMS code is `000000`. Mock mode does not place a real order. The live app requires a working backend and SMS service.
 
+### Test with the live server
+
+The first VS Code launch profile, **AlowAlow · Android phone · Live backend**,
+explicitly uses the production HTTPS API with mock data disabled and no local
+fallback. To run the same configuration on the connected Samsung:
+
+```bash
+flutter run -d RFCW504Z11B --dart-define=USE_MOCK_DATA=false --dart-define=API_BASE_URL=https://a7-tagam.com.tm/api/v1/ --dart-define=API_FALLBACK_URL=
+```
+
+This reads and writes the real server's data. After switching from a local
+build, sign in against the live server if the previous session is rejected.
+Features added only to the local backend require the matching server release.
+
+### Test with the local Docker database
+
+Start the local API from the `alowalow` repository on port 4000. It reads the
+PostgreSQL database selected by `apps/api/.env`; the mobile app reaches that
+database through the API. Local SMS and push providers use `console`.
+
+For an Android phone connected by USB:
+
+```bash
+adb reverse tcp:4000 tcp:4000
+flutter run -d RFCW504Z11B --dart-define=USE_MOCK_DATA=false --dart-define=API_BASE_URL=http://127.0.0.1:4000/api/v1/ --dart-define=API_FALLBACK_URL=
+```
+
+VS Code also offers **A7-tagam · Android phone · LOCAL database**. Its
+pre-launch task creates the USB tunnel automatically. Use the corresponding
+LOCAL profile for an Android emulator (`10.0.2.2:4000`) or iOS simulator/macOS
+(`127.0.0.1:4000`). A full restart is required when changing Dart defines.
+The local profiles use real API data and have no production fallback URL.
+Sign in again against the local API if an existing session is rejected.
+
 ```bash
 dart format --output=none --set-exit-if-changed lib test
 flutter analyze

@@ -1,3 +1,5 @@
+import '../utils/formatters.dart';
+
 /// Every user-facing string in the app.
 ///
 /// Turkmen and Russian ship together from day one (proposal slide 5). Adding a
@@ -56,7 +58,61 @@ abstract class AppStrings {
   String cartBarLabel(int count);
 
   // ─── Checkout ────────────────────────────────────────────────
+  String get deliveryTimeTitle =>
+      languageCode == 'tk' ? 'Eltip berilmeli wagt' : 'Время доставки';
+  String get deliveryAsap =>
+      languageCode == 'tk' ? 'Mümkin boldugyça tiz' : 'Как можно скорее';
+  String get deliveryTimeHint => languageCode == 'tk'
+      ? 'Şu gün üçin eltip bermeli sagady saýlaň · Aşgabat wagty (UTC+5)'
+      : 'Выберите час доставки сегодня · время Ашхабада (UTC+5)';
+  String get deliverySlotsEmpty => languageCode == 'tk'
+      ? 'Şu gün üçin saýlap boljak wagt galmady.'
+      : 'На сегодня доступного времени больше нет.';
+  String get deliverySlotsError => languageCode == 'tk'
+      ? 'Eltip beriş wagtlaryny ýükläp bolmady.'
+      : 'Не удалось загрузить время доставки.';
+  String get deliverySlotExpired => languageCode == 'tk'
+      ? 'Saýlan wagtyňyz indi elýeterli däl. Başga wagt saýlaň.'
+      : 'Выбранное время уже недоступно. Выберите другое время.';
+  String get deliveryPlanned =>
+      languageCode == 'tk' ? 'Planly sargyt' : 'Запланирован';
+  String get deliverySignIn => languageCode == 'tk'
+      ? 'Wagt saýlamak üçin hasabyňyza giriň.'
+      : 'Войдите, чтобы выбрать время доставки.';
+  String deliveryPreparationAt(String time) => languageCode == 'tk'
+      ? 'Sargyt $time-da taýýarlanyp başlanar.'
+      : 'Подготовка заказа начнётся в $time.';
   String get checkoutTitle;
+  // Checkout redesign: section titles, loyalty/summary lines and the
+  // two-step confirmation. Russian + Turkmen via languageCode.
+  String get checkoutSectionItems =>
+      languageCode == 'tk' ? 'Sargydyňyz' : 'Ваш заказ';
+  String get checkoutSectionTime =>
+      languageCode == 'tk' ? 'Eltip berilmeli wagt' : 'Время доставки';
+  String get checkoutSectionComment =>
+      languageCode == 'tk' ? 'Sargyda bellik' : 'Комментарий к заказу';
+  String get checkoutSectionPoints =>
+      languageCode == 'tk' ? 'Ballar we sowgatlar' : 'Баллы и подарки';
+  String get checkoutOrderSummary =>
+      languageCode == 'tk' ? 'Sargydyň jemi' : 'Итог заказа';
+  String get checkoutPickGift =>
+      languageCode == 'tk' ? 'Sowgat saýla' : 'Выбрать подарок';
+  String get checkoutPointsSpentLine =>
+      languageCode == 'tk' ? 'Sowgatlara sarp edilýär' : 'Списано баллами';
+  String get checkoutConfirmAddressTitle =>
+      languageCode == 'tk' ? 'Salgy dogrumy?' : 'Адрес доставки верный?';
+  String get checkoutConfirmAddressHint => languageCode == 'tk'
+      ? 'Sargydy şu salga eltip bereris.'
+      : 'Заказ будет доставлен по этому адресу.';
+  String get checkoutChangeAddress =>
+      languageCode == 'tk' ? 'Salgyny üýtget' : 'Изменить адрес';
+  String get checkoutAddressCorrect =>
+      languageCode == 'tk' ? 'Hawa, dogry' : 'Да, верно';
+  String get checkoutConfirmOrderTitle =>
+      languageCode == 'tk' ? 'Sargydy barlaň' : 'Проверьте заказ';
+  String get checkoutBack => languageCode == 'tk' ? 'Yza' : 'Назад';
+  String get checkoutConfirmOrder =>
+      languageCode == 'tk' ? 'Sargydy tassykla' : 'Подтвердить заказ';
   String get orderLabel;
   String get changeFromQuestion;
   String get changeFromHint;
@@ -169,6 +225,7 @@ abstract class AppStrings {
   String get callCourier;
   String get rateDelivery;
   String get rateSaved;
+  String get rateFailed;
   String get changeCourierNote;
   String cashLineTracking(String total);
 
@@ -194,6 +251,7 @@ abstract class AppStrings {
   String get verify;
   String get demoHint;
   String get codeInvalid;
+  String get smsUnavailable;
 
   // ─── Profile ─────────────────────────────────────────────────
   String get profile;
@@ -267,13 +325,14 @@ abstract class AppStrings {
   /// Refusal when the chosen gifts would cost more than the customer has.
   /// [short] is how many points they are missing, which is more use than
   /// repeating a balance they can already see in the header.
-  String giftNotEnoughPoints(int short);
+  String giftNotEnoughPoints(num short);
   String get giftSignInNeeded;
   String get giftOutOfStock;
   String get removeGift;
   String get giftUnlimited;
   String get pointsHistoryEmpty;
   String get pointsEarnedAfterDelivery;
+  String get pointsCreditedAfterDelivery;
   String get pointsSpentOnGifts;
   String get loyaltyEntryEarn;
   String get loyaltyEntryRedeem;
@@ -282,8 +341,8 @@ abstract class AppStrings {
   String get loyaltyEntryOther;
 
   /// "+3 балла" on a dish card — per single unit, credited after delivery.
-  String pointsPerUnit(int points);
-  String pointsValue(int points);
+  String pointsPerUnit(num points);
+  String pointsValue(num points);
   String giftsLeft(int count);
 
   // ─── Ordering hours ──────────────────────────────────────────
@@ -586,6 +645,8 @@ class StringsRu extends AppStrings {
   @override
   String get rateSaved => 'Спасибо за оценку!';
   @override
+  String get rateFailed => 'Не удалось сохранить оценку. Попробуйте ещё раз.';
+  @override
   String get changeCourierNote => 'Курьер приедет со сдачей';
   @override
   String cashLineTracking(String total) => 'наличные $total';
@@ -628,6 +689,10 @@ class StringsRu extends AppStrings {
   String get demoHint => 'Демо-режим: код 000000';
   @override
   String get codeInvalid => 'Неверный код, проверьте и попробуйте снова';
+
+  @override
+  String get smsUnavailable =>
+      'SMS-сервис временно недоступен. Не удалось отправить код, попробуйте через несколько минут.';
 
   @override
   String get profile => 'Профиль';
@@ -745,7 +810,7 @@ class StringsRu extends AppStrings {
   @override
   String get giftLimitReached => 'Больше подарков добавить нельзя';
   @override
-  String giftNotEnoughPoints(int short) => 'Не хватает $short б.';
+  String giftNotEnoughPoints(num short) => 'Не хватает ${Fmt.points(short)} б.';
   @override
   String get giftSignInNeeded => 'Войдите, чтобы выбрать подарок';
   @override
@@ -759,6 +824,9 @@ class StringsRu extends AppStrings {
   @override
   String get pointsEarnedAfterDelivery => 'Баллы после доставки';
   @override
+  String get pointsCreditedAfterDelivery =>
+      'Баллы начисляются после доставки заказа.';
+  @override
   String get pointsSpentOnGifts => 'Списание за подарки';
   @override
   String get loyaltyEntryEarn => 'Начисление';
@@ -771,9 +839,9 @@ class StringsRu extends AppStrings {
   @override
   String get loyaltyEntryOther => 'Операция';
   @override
-  String pointsPerUnit(int points) => '+$points б.';
+  String pointsPerUnit(num points) => '+${Fmt.points(points)} б.';
   @override
-  String pointsValue(int points) => '$points б.';
+  String pointsValue(num points) => '${Fmt.points(points)} б.';
   @override
   String giftsLeft(int count) => 'Осталось $count';
   @override
@@ -1091,6 +1159,8 @@ class StringsTm extends AppStrings {
   @override
   String get rateSaved => 'Baha üçin sag boluň!';
   @override
+  String get rateFailed => 'Bahany saklap bolmady. Täzeden synanyşyň.';
+  @override
   String get changeCourierNote => 'Kurýer gaýtargy bilen geler';
   @override
   String cashLineTracking(String total) => 'nagt $total';
@@ -1132,6 +1202,10 @@ class StringsTm extends AppStrings {
   String get demoHint => 'Demo režim: kod 000000';
   @override
   String get codeInvalid => 'Kod nädogry, barlap gaýtadan synanyşyň';
+
+  @override
+  String get smsUnavailable =>
+      'SMS hyzmaty wagtlaýyn işlemeýär. Kod iberip bolmady, birnäçe minutdan gaýtadan synanyşyň.';
 
   @override
   String get profile => 'Profil';
@@ -1249,7 +1323,7 @@ class StringsTm extends AppStrings {
   @override
   String get giftLimitReached => 'Mundan artyk sowgat goşup bolmaýar';
   @override
-  String giftNotEnoughPoints(int short) => '$short bal ýetmeýär';
+  String giftNotEnoughPoints(num short) => '${Fmt.points(short)} bal ýetmeýär';
   @override
   String get giftSignInNeeded => 'Sowgat saýlamak üçin ulgama giriň';
   @override
@@ -1263,6 +1337,9 @@ class StringsTm extends AppStrings {
   @override
   String get pointsEarnedAfterDelivery => 'Eltip berlenden soň ballar';
   @override
+  String get pointsCreditedAfterDelivery =>
+      'Ballar sargyt eltip berlenden soň goşulýar.';
+  @override
   String get pointsSpentOnGifts => 'Sowgatlar üçin çykdajy';
   @override
   String get loyaltyEntryEarn => 'Goşuldy';
@@ -1275,9 +1352,9 @@ class StringsTm extends AppStrings {
   @override
   String get loyaltyEntryOther => 'Amal';
   @override
-  String pointsPerUnit(int points) => '+$points bal';
+  String pointsPerUnit(num points) => '+${Fmt.points(points)} bal';
   @override
-  String pointsValue(int points) => '$points bal';
+  String pointsValue(num points) => '${Fmt.points(points)} bal';
   @override
   String giftsLeft(int count) => '$count sany galdy';
   @override

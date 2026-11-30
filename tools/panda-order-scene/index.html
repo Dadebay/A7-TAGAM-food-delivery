@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="tk">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>A7-tagam · Panda order handoff</title>
+  <style>
+    html, body { margin: 0; background: #173630; overflow: hidden; }
+    .sound { position:fixed;z-index:2;right:1rem;top:1rem;padding:.5rem .85rem;border:1px solid #fff6;border-radius:1.5rem;background:#172e27df;color:#fff4da;font:600 .875rem Gilroy,sans-serif;cursor:pointer; }
+    canvas { display: block; width: 100vw; height: 100vh; }
+    body::after { content: ""; position: fixed; inset: 66% 0 0; background: linear-gradient(transparent,rgba(15,23,18,.55)); pointer-events: none; }
+    #caption { z-index: 1; position: fixed; left: 6%; bottom: 5.6%; color: #fff4db; font-family: Gilroy, sans-serif; text-shadow: 0 2px 14px #10251e66; }
+    #caption small { display: block; font-size: 1.0vw; letter-spacing: .19em; color: #dec696; margin-bottom: .7vw; }
+    #caption {font-size:2.1vw;font-weight:700;}
+    #caption strong { display: block; font-size: 2.45vw; font-weight: 700; letter-spacing: -.02em; }
+  </style>
+  <script type="importmap">
+    { "imports": { "three": "/node_modules/three/build/three.module.js", "three/addons/": "/node_modules/three/examples/jsm/" } }
+  </script>
+  <script type="module" src="/puppet-film/film.mjs"></script>
+</html>

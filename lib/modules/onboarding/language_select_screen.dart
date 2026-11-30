@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import '../../core/services/analytics_service.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/localization/app_strings.dart';
@@ -24,6 +25,7 @@ class _LanguageSelectScreenState extends State<LanguageSelectScreen> {
   @override
   void initState() {
     super.initState();
+    AnalyticsService.instance.screen('language_select');
     _selected = context.read<LocaleProvider>().strings;
   }
 

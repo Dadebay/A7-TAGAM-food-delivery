@@ -1,3 +1,4 @@
+import '../../core/services/analytics_service.dart';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -104,6 +105,7 @@ class CatalogProvider extends ChangeNotifier {
   /// backend validates every line and routes the whole order to one branch.
   Future<void> selectCafe(String cafeId) async {
     if (cafeId == _selectedCafeId) return;
+    AnalyticsService.instance.cafeSelected(cafeId);
     _selectedCafeId = cafeId;
     _loading = true;
     _switchingCafe = true;
@@ -195,6 +197,7 @@ class CatalogProvider extends ChangeNotifier {
     try {
       await _repository.setFavorite(dish.id, dish.isFavorite);
       await _saveFavorites();
+      AnalyticsService.instance.favoriteChanged(dish, dish.isFavorite);
     } catch (_) {
       dish.isFavorite = !dish.isFavorite;
       notifyListeners();

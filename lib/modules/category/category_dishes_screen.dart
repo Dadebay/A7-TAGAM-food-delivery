@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import '../../core/services/analytics_service.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:provider/provider.dart';
 
@@ -9,7 +10,7 @@ import '../catalog/catalog_provider.dart';
 
 /// Dishes in one category — pushed from a category card. Same grid as home,
 /// just pre-filtered and given its own back-button screen instead of a chip.
-class CategoryDishesScreen extends StatelessWidget {
+class CategoryDishesScreen extends StatefulWidget {
   const CategoryDishesScreen({
     super.key,
     required this.categoryId,
@@ -20,15 +21,27 @@ class CategoryDishesScreen extends StatelessWidget {
   final String categoryName;
 
   @override
+  State<CategoryDishesScreen> createState() => _CategoryDishesScreenState();
+}
+
+class _CategoryDishesScreenState extends State<CategoryDishesScreen> {
+  @override
+  void initState() {
+    super.initState();
+    AnalyticsService.instance.screen('category_dishes');
+    AnalyticsService.instance.categorySelected(widget.categoryId);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final s = context.s;
     final catalog = context.watch<CatalogProvider>();
-    final dishes = catalog.forCategory(categoryId);
+    final dishes = catalog.forCategory(widget.categoryId);
 
     return Scaffold(
       backgroundColor: AppColors.white,
       appBar: AppBar(
-        title: Text(categoryName),
+        title: Text(widget.categoryName),
 
         centerTitle: true,
         automaticallyImplyLeading: false,

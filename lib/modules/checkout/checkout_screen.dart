@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:provider/provider.dart';
 
@@ -10,6 +10,8 @@ import '../../core/localization/app_strings.dart';
 import '../../core/localization/locale_provider.dart';
 import '../../core/models/delivery_address.dart';
 import '../../core/models/order_quote.dart';
+import '../../core/models/delivery_slot.dart';
+import 'delivery_time_selector.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_icons.dart';
 import '../../core/theme/app_text_styles.dart';
@@ -33,13 +35,14 @@ import 'address_picker_screen.dart';
 import 'address_provider.dart';
 import 'ordering_hours_provider.dart';
 import 'checkout_pricing.dart';
+import 'checkout_confirmation.dart';
+import '../loyalty/gift_shop_screen.dart';
 
 part 'checkout_sections.dart';
 part 'checkout_pricing_widgets.dart';
 part 'checkout_dialogs.dart';
 
-/// Checkout — address, order lines, "Сдача с какой суммы", cash/card choice
-/// (card is greyed out — phase 2, proposal slide 14), price breakdown, place
+/// Checkout — address, delivery time, order lines, price breakdown and place
 /// order. A single scroll of clearly separated, icon-led cards so the
 /// customer can scan status (where / what / how much) at a glance, closed by
 /// a sticky summary bar that keeps the total in view while they scroll.
@@ -57,6 +60,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   /// the admin and printed on the main and kitchen receipts.
   final TextEditingController _orderComment = TextEditingController();
   bool _placing = false;
+
+  /// True while the two confirmation dialogs are up — blocks a second tap
+  /// on "Заказать" from stacking another flow.
+  bool _confirming = false;
+  DeliverySlot? _deliverySlot;
+  bool _deliverySlotValid = true;
+  bool _quoteLoading = false;
+  String? _quoteError;
+  int _quoteGeneration = 0;
+  String? _quotedBasket;
 
   // Guards against re-quoting `POST /delivery/quote` on every rebuild —
   // only fires again once the address or the cart subtotal actually
@@ -104,7 +117,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           ..sort();
     final gifts = cart.gifts.map((g) => '${g.gift.id}:${g.quantity}').toList()
       ..sort();
-    return '${items.join(',')}|${gifts.join(',')}';
+    return '${items.join(',')}|${gifts.join(',')}|${_deliverySlot?.key ?? ''}|${_deliverySlot?.end.toUtc().toIso8601String() ?? ''}';
   }
 
   String _keyFor(CartProvider cart) {
@@ -192,12 +205,19 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   /// the points, so it re-quotes exactly as a changed subtotal does.
   String? _quotedGifts;
 
-  void _maybeRefreshOrderQuote(double subtotal, int? etrapId, String gifts) {
+  void _maybeRefreshOrderQuote(
+    double subtotal,
+    int? etrapId,
+    String gifts,
+    String basket,
+  ) {
     if (_quotedSubtotal == subtotal &&
         _quotedEtrapId == etrapId &&
-        _quotedGifts == gifts) {
+        _quotedGifts == gifts &&
+        _quotedBasket == basket) {
       return;
     }
+    _quotedBasket = basket;
     _quotedSubtotal = subtotal;
     _quotedEtrapId = etrapId;
     _quotedGifts = gifts;
@@ -213,6 +233,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   /// errors loudly, so a stale network hiccup doesn't wipe out an
   /// already-applied promo's last-known-good numbers.
   Future<void> _loadQuote({String? promoCode}) async {
+    if (_deliverySlot != null && !_deliverySlotValid) return;
+    final generation = ++_quoteGeneration;
+    setState(() {
+      _quoteLoading = true;
+      _quoteError = null;
+    });
     final applyingPromo = promoCode != null;
     final cart = context.read<CartProvider>();
     final addresses = context.read<AddressProvider>();
@@ -236,8 +262,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         // district mode, where the server ignores it in favour of the
         // etrap id above.
         point: addresses.address?.point,
+        deliverySlot: _deliverySlot,
       );
-      if (!mounted) return;
+      if (!mounted || generation != _quoteGeneration) return;
       setState(() {
         _quote = quote;
         if (applyingPromo) _promoApplied = true;
@@ -255,9 +282,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         );
       }
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || generation != _quoteGeneration) return;
       if (applyingPromo) {
         setState(() => _promoError = _orderErrorMessage(error, context.sr));
+      } else if (_deliverySlot != null) {
+        setState(() {
+          _quote = null;
+          _quoteError = _orderErrorMessage(error, context.sr);
+        });
       } else if (_quote == null) {
         // A background refresh that fails used to leave `_quote` null, and
         // nothing ever asked again: the total spun a spinner forever and the
@@ -277,7 +309,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         _quotedGifts = null;
       }
     } finally {
-      if (applyingPromo && mounted) setState(() => _promoLoading = false);
+      if (mounted && generation == _quoteGeneration) {
+        setState(() {
+          _promoLoading = false;
+          _quoteLoading = false;
+        });
+      }
     }
   }
 
@@ -328,6 +365,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     // the second tap bails out immediately instead of racing the first
     // request's `cart.clear()` and sending an empty `items: []`.
     if (_placing) return;
+    if (_deliverySlot != null &&
+        (!_deliverySlotValid || _quoteLoading || _quote == null)) {
+      AppSnackBar.show(
+        context,
+        message: context.sr.deliverySlotExpired,
+        kind: AppSnackKind.error,
+      );
+      return;
+    }
     final cart = context.read<CartProvider>();
     if (cart.isEmpty) return;
     if (!context.read<AuthProvider>().isSignedIn) {
@@ -345,7 +391,60 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       );
       return;
     }
-    _placeOrder(address);
+    unawaited(_confirmThenPlace(address));
+  }
+
+  /// Two confirmation steps (address, then order summary) before the order
+  /// is really sent. Cancelling either returns to checkout untouched.
+  Future<void> _confirmThenPlace(DeliveryAddress address) async {
+    if (_placing || _confirming) return;
+    _confirming = true;
+    final s = context.sr;
+    final cart = context.read<CartProvider>();
+    final addresses = context.read<AddressProvider>();
+    final pricing = CheckoutPricing.calculate(
+      subtotal: cart.subtotal,
+      quote: _quote,
+      addressDeliveryFee: addresses.deliveryFee,
+      etrapId: addresses.deliveryEtrapId,
+      preferOrderQuote: _deliverySlot != null,
+    );
+    final summary = CheckoutConfirmSummary(
+      lines: [
+        for (final item in cart.items)
+          CheckoutConfirmLine(
+            name: item.displayName,
+            quantity: item.quantity,
+            total: item.lineTotal,
+          ),
+      ],
+      deliveryFee: pricing.deliveryFee,
+      discount: _quote?.discount ?? 0,
+      total: pricing.total,
+      deliveryTime: _deliverySlot?.label ?? s.deliveryAsap,
+      pointsSpent: _quote?.loyaltyPointsSpent,
+    );
+    try {
+      final result = await showCheckoutConfirmation(
+        context,
+        strings: s,
+        address: address,
+        summary: summary,
+      );
+      if (!mounted) return;
+      switch (result) {
+        case CheckoutConfirmResult.confirmed:
+          // `_placeOrder` sets `_placing` synchronously, so the guard is
+          // handed over without a gap a second tap could slip through.
+          await _placeOrder(address);
+        case CheckoutConfirmResult.changeAddress:
+          await _pickAddress(address);
+        case CheckoutConfirmResult.cancelled:
+          break;
+      }
+    } finally {
+      _confirming = false;
+    }
   }
 
   Future<void> _placeOrder(DeliveryAddress address) async {
@@ -379,9 +478,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             : _orderComment.text.trim(),
         gifts: cart.gifts,
         idempotencyKey: idempotencyKey,
+        deliverySlot: _deliverySlot,
       );
       await AnalyticsService.instance.orderPlaced(order);
-      cart.clear();
+      cart.clear(afterOrder: true);
       _orderComment.clear();
       // This basket is spent; the next one is a different order.
       _idempotencyKey = null;
@@ -404,6 +504,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         (route) => route.isFirst,
       );
     } catch (error, stackTrace) {
+      unawaited(
+        AnalyticsService.instance.checkoutFailed(
+          error is OrderPlacementException ? 'VALIDATION' : 'NETWORK',
+        ),
+      );
       // The `order_repository`'s own debug box already prints the raw
       // HTTP/server response for a non-2xx create-order call — this is the
       // one line that shows what checkout actually caught, in case the
@@ -461,6 +566,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   String _orderErrorMessage(Object error, AppStrings s) {
     if (error is! OrderPlacementException) return s.orderPlaceFailedMessage;
     return switch (error.serverMessage) {
+      'The delivery window is no longer available; choose another time today' =>
+        s.deliverySlotExpired,
+      'Both delivery window times are required' => s.deliverySlotExpired,
       'Promo code is unavailable' => s.promoCodeUnavailable,
       'Promo code usage limit reached' => s.promoCodeLimitReached,
       'Promo code was just exhausted' => s.promoCodeUnavailable,
@@ -502,6 +610,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       cart.subtotal,
       addressProvider.deliveryEtrapId,
       cart.gifts.map((g) => '${g.gift.id}:${g.quantity}').join(','),
+      _basketSignature(cart),
     );
     final quote = _quote;
 
@@ -522,6 +631,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       quote: quote,
       addressDeliveryFee: addressProvider.deliveryFee,
       etrapId: etrapId,
+      preferOrderQuote: _deliverySlot != null,
     );
     // Anything but a district-specific price is shown as approximate: the
     // server prices the order again at creation time, and an out-of-area
@@ -567,8 +677,72 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             const SizedBox(height: 12),
             _ItemsCard(cart: cart, strings: s),
             const SizedBox(height: 12),
+            _Card(
+              child: DeliveryTimeSelector(
+                basketKey: cart.items
+                    .map(
+                      (item) =>
+                          '${item.dish.id}:${item.variant?.id ?? ''}:${item.quantity}',
+                    )
+                    .join(','),
+                loadSlots: () => context.read<OrderProvider>().deliverySlots(
+                  cart.items.toList(),
+                ),
+                value: _deliverySlot,
+                strings: s,
+                enabled:
+                    context.watch<AuthProvider>().isSignedIn && cart.isNotEmpty,
+                busy: _placing,
+                onChanged: (slot) => setState(() {
+                  _deliverySlot = slot;
+                  _deliverySlotValid = true;
+                  _quote = null;
+                  _quoteLoading = true;
+                  _quoteGeneration++;
+                  _quotedBasket = null;
+                }),
+                onValidityChanged: (valid) {
+                  if (_deliverySlotValid != valid) {
+                    setState(() {
+                      _deliverySlotValid = valid;
+                      if (valid) {
+                        _quotedBasket = null;
+                      } else {
+                        _quoteGeneration++;
+                        _quoteLoading = false;
+                        _quote = null;
+                      }
+                    });
+                  }
+                },
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (_quoteError != null) ...[
+              Text(
+                _quoteError!,
+                style: AppText.bodyMuted.copyWith(color: AppColors.red),
+              ),
+              TextButton(
+                onPressed: _quoteLoading ? null : () => _loadQuote(),
+                child: Text(s.retry),
+              ),
+            ],
             _OrderCommentField(controller: _orderComment, strings: s),
             const SizedBox(height: 12),
+            // Points section: shown whenever this server does loyalty, so
+            // the customer always sees balance, what the order earns and a
+            // way to pick a gift — not only once a gift is already chosen.
+            if (!loyalty.unavailable &&
+                context.watch<AuthProvider>().isSignedIn) ...[
+              _LoyaltyCard(
+                cart: cart,
+                quote: quote,
+                strings: s,
+                balance: quote?.pointsBalance ?? loyalty.balance,
+              ),
+              const SizedBox(height: 12),
+            ],
             if (AppConfig.showPromoCode) ...[
               _PromoField(
                 controller: _promoCode,
@@ -580,17 +754,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 onApply: _applyPromo,
                 onRemove: _removePromo,
               ),
-              const SizedBox(height: 12),
-            ],
-            _PaymentCard(strings: s),
-            const SizedBox(height: 12),
-            // Only when this server does loyalty at all, and only when there
-            // is something to say: no gifts chosen and no points moving means
-            // an empty card, which reads as a feature that is broken rather
-            // than one that is simply not in play for this order.
-            if (!loyalty.unavailable &&
-                (cart.hasGifts || (quote?.hasLoyalty ?? false))) ...[
-              _LoyaltyCard(cart: cart, quote: quote, strings: s),
               const SizedBox(height: 12),
             ],
             _TotalsCard(
@@ -612,10 +775,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         busy: _placing,
         // The shop being shut is the one closed door with an explanation
         // attached, so the bar shows the window instead of a dead button.
-        closedHours: hours.blocksOrdering ? hours.hours : null,
+        closedHours: hours.blocksOrdering && _deliverySlot == null
+            ? hours.hours
+            : null,
         onPlaceOrder:
             (cart.isEmpty ||
-                hours.blocksOrdering ||
+                (hours.blocksOrdering && _deliverySlot == null) ||
+                !_deliverySlotValid ||
+                _quoteLoading ||
                 (address != null && quote == null))
             ? null
             // With no address there is no quote to wait for, and a dead

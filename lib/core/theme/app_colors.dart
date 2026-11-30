@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Naharym palette — green leads (the app bar, the selected nav tab, focus
 /// states), orange is the vibrant accent used alongside it (primary buttons,

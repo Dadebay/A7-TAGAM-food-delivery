@@ -1,6 +1,7 @@
+import '../../../core/services/analytics_service.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:carousel_slider/carousel_slider.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:provider/provider.dart';
@@ -20,7 +21,7 @@ class BannerCarousel extends StatefulWidget {
   const BannerCarousel({
     super.key,
     required this.banners,
-    this.height = 240,
+    this.height = 220,
     this.horizontalPadding = 10,
   });
 
@@ -71,7 +72,12 @@ class _BannerCarouselState extends State<BannerCarousel> {
                       child: InkWell(
                         onTap: banner.link == null
                             ? null
-                            : () => _openTarget(context, banner.link!),
+                            : () {
+                                AnalyticsService.instance.bannerTapped(
+                                  banner.id,
+                                );
+                                _openTarget(context, banner.link!);
+                              },
                         child: _BannerImage(banner: banner),
                       ),
                     ),
@@ -107,6 +113,7 @@ Future<void> _openTarget(BuildContext context, String rawLink) async {
     if (uri.host == 'product') {
       final matches = catalog.dishes.where((dish) => dish.id == id);
       if (matches.isNotEmpty && context.mounted) {
+        AnalyticsService.instance.dishTapped(matches.first);
         await Navigator.of(context).push(
           MaterialPageRoute(
             builder: (_) => DishDetailScreen(dish: matches.first),

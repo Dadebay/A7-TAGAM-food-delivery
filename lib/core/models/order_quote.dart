@@ -54,12 +54,12 @@ class QuotedItem {
   /// Points for the whole line — the server has already multiplied the
   /// dish's per-unit value by [quantity]. This is what the cart shows; a
   /// dish card shows the per-unit `Dish.loyaltyPoints` instead.
-  final int? loyaltyPoints;
+  final num? loyaltyPoints;
 
   factory QuotedItem.fromJson(Map<String, dynamic> json) => QuotedItem(
     productId: json['productId']?.toString(),
     quantity: (json['quantity'] as num?)?.toInt(),
-    loyaltyPoints: (json['loyaltyPoints'] as num?)?.toInt(),
+    loyaltyPoints: json['loyaltyPoints'] as num?,
   );
 }
 
@@ -107,14 +107,14 @@ class OrderQuote {
 
   /// Points this order will earn — credited only after `DELIVERED`, so it
   /// must be presented as a future amount, not as balance the customer has.
-  final int? loyaltyPointsEarned;
+  final num? loyaltyPointsEarned;
 
   /// Points the gifts in this order will cost.
   final int? loyaltyPointsSpent;
 
   /// The balance the server sees right now, echoed back so checkout does not
   /// have to re-read `/loyalty/me` to show it.
-  final int? pointsBalance;
+  final num? pointsBalance;
 
   /// True when this server priced the order with loyalty at all. Screens use
   /// it to decide whether to draw the points block, instead of testing each
@@ -162,8 +162,8 @@ class OrderQuote {
         .whereType<Map<String, dynamic>>()
         .map((e) => QuotedGift.fromJson(e, resolveImage: resolveImage))
         .toList(),
-    loyaltyPointsEarned: (json['loyaltyPointsEarned'] as num?)?.toInt(),
+    loyaltyPointsEarned: json['loyaltyPointsEarned'] as num?,
     loyaltyPointsSpent: (json['loyaltyPointsSpent'] as num?)?.toInt(),
-    pointsBalance: (json['pointsBalance'] as num?)?.toInt(),
+    pointsBalance: json['pointsBalance'] as num?,
   );
 }

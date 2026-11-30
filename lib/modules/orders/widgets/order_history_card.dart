@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'order_delivery_window.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hugeicons/hugeicons.dart';
 
 import '../../../core/localization/app_strings.dart';
@@ -83,10 +84,15 @@ class OrderHistoryCard extends StatelessWidget {
                     ),
                     const SizedBox(width: 8),
                     Flexible(
-                      child: OrderStatusChip(status: status, strings: strings),
+                      child: OrderStatusChip(
+                        status: status,
+                        strings: strings,
+                        planned: order.isPreparationPending,
+                      ),
                     ),
                   ],
                 ),
+                OrderDeliveryWindow(order: order, strings: strings),
                 const SizedBox(height: 14),
                 const Divider(height: 1, color: AppColors.divider),
                 const SizedBox(height: 14),

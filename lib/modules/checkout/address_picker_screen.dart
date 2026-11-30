@@ -1,7 +1,8 @@
+import '../../core/services/analytics_service.dart';
 import 'dart:async';
 import 'dart:developer' as dev;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:latlong2/latlong.dart';
@@ -107,6 +108,7 @@ class _AddressPickerScreenState extends State<AddressPickerScreen> {
   @override
   void initState() {
     super.initState();
+    AnalyticsService.instance.screen('address_picker');
     _geocoder = context.read<GeocodingService>();
     for (final c in [_district, _house, _entrance, _floor, _apartment, _note]) {
       c.addListener(_onFieldChanged);

@@ -1,5 +1,6 @@
+import '../../core/services/analytics_service.dart';
 import 'dart:async';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../checkout/address_provider.dart';
@@ -50,6 +51,7 @@ class _MainNavScreenState extends State<MainNavScreen> {
   @override
   void initState() {
     super.initState();
+    AnalyticsService.instance.screen('home');
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       // A cold start from a tapped notification resolves its destination
@@ -139,7 +141,12 @@ class _MainNavScreenState extends State<MainNavScreen> {
       ),
       bottomNavigationBar: AnimatedBottomNavBar(
         currentIndex: index,
-        onTap: (i) => context.read<TabSwitcher>().go(i),
+        onTap: (i) {
+          context.read<TabSwitcher>().go(i);
+          if (i == 4 && context.read<AuthProvider>().isSignedIn) {
+            unawaited(context.read<LoyaltyProvider>().loadAccount());
+          }
+        },
         items: [
           NavBarItemData(icon: AppIcons.home, label: s.navHome),
           NavBarItemData(icon: AppIcons.category, label: s.sections),

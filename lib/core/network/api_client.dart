@@ -6,6 +6,7 @@ import 'package:dio_cache_interceptor/dio_cache_interceptor.dart';
 import 'package:dio_cache_interceptor_hive_store/dio_cache_interceptor_hive_store.dart';
 
 import '../constants/app_config.dart';
+import '../utils/access_token_subject.dart';
 
 /// Thin Dio wrapper. Timeouts are generous — Ashgabat's mobile data is slow
 /// (proposal slide 10), so a slow answer beats a false failure.
@@ -43,6 +44,17 @@ class ApiClient {
     _dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) {
+          final expectedActor = options.extra['expectedActorId'];
+          if (expectedActor != null &&
+              accessTokenSubject(_token) != expectedActor) {
+            handler.reject(
+              DioException(
+                requestOptions: options,
+                type: DioExceptionType.cancel,
+              ),
+            );
+            return;
+          }
           if (_token != null) {
             options.headers['Authorization'] = 'Bearer $_token';
           }
@@ -203,8 +215,21 @@ class ApiClient {
   Future<Response<dynamic>> get(String path, {Map<String, dynamic>? query}) =>
       _dio.get(path, queryParameters: query);
 
-  Future<Response<dynamic>> post(String path, {Object? data}) =>
-      _dio.post(path, data: data);
+  Future<Response<dynamic>> post(
+    String path, {
+    Object? data,
+    bool bestEffort = false,
+    String? expectedActorId,
+  }) => _dio.post(
+    path,
+    data: data,
+    options: Options(
+      extra: {
+        if (bestEffort) _bestEffortKey: true,
+        'expectedActorId': ?expectedActorId,
+      },
+    ),
+  );
 
   Future<Response<dynamic>> patch(String path, {Object? data}) =>
       _dio.patch(path, data: data);

@@ -1,8 +1,7 @@
 import 'dart:async';
-import 'dart:ui' show PlatformDispatcher;
 
 import 'package:firebase_core/firebase_core.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:provider/provider.dart';
@@ -11,6 +10,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'app.dart';
 import 'core/models/cart_item.dart';
 import 'core/services/cart_reminder_service.dart';
+import 'core/services/analytics_service.dart';
+import 'core/services/analytics_queue.dart';
+import 'core/services/backend_analytics.dart';
+import 'core/utils/access_token_subject.dart';
+import 'core/constants/app_config.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:flutter/foundation.dart';
 import 'core/data/auth_repository.dart';
 import 'core/data/address_repository.dart';
 import 'core/data/catalog_repository.dart';
@@ -99,6 +105,50 @@ Future<void> main() async {
     pushDevices: pushDevices,
   );
   api.onUnauthorized = authRepository.refreshSession;
+  // Share the stored bearer for startup telemetry; AuthProvider restores the UI.
+  api.token = authRepository.token;
+  try {
+    if (!AppConfig.useMockData) {
+      final box = await Hive.openBox<dynamic>('backend_analytics_v1');
+      final info = await PackageInfo.fromPlatform();
+      var installation = prefs.getString('analytics.installation_id');
+      if (installation == null) {
+        installation = BackendAnalytics.uuid();
+        await prefs.setString('analytics.installation_id', installation);
+      }
+      AnalyticsService.instance.connect(
+        BackendAnalytics(
+          queue: HiveAnalyticsQueue(box),
+          installationId: installation,
+          platform: defaultTargetPlatform == TargetPlatform.iOS
+              ? 'IOS'
+              : 'ANDROID',
+          appVersion: '${info.version}+${info.buildNumber}',
+          locale: () => LocaleProvider.stringsFrom(prefs).languageCode,
+          currentActor: () => accessTokenSubject(authRepository.token),
+          send: (path, body, expectedActor) async {
+            final response = await api.post(
+              path,
+              data: body,
+              bestEffort: true,
+              expectedActorId: expectedActor,
+            );
+            final data = response.data;
+            return AnalyticsReply(
+              response.statusCode ?? 0,
+              data is Map && data['acceptedEventIds'] is List
+                  ? (data['acceptedEventIds'] as List)
+                        .whereType<String>()
+                        .toList()
+                  : [],
+            );
+          },
+        ),
+      );
+    }
+  } catch (_) {
+    // Analytics storage or platform metadata must never prevent startup.
+  }
 
   // After `pushDevices` exists, so a rotated token can be re-sent to the
   // backend the moment FCM issues one — see FirebaseMessagingService.
@@ -159,7 +209,14 @@ Future<void> main() async {
               OrderingHoursProvider(repository: orderingHoursRepository),
         ),
         ChangeNotifierProvider(
-          create: (_) => OrderProvider(repository: orderRepository),
+          create: (context) => OrderProvider(
+            repository: orderRepository,
+            onLoyaltyChanged: () {
+              if (context.read<AuthProvider>().isSignedIn) {
+                unawaited(context.read<LoyaltyProvider>().loadAccount());
+              }
+            },
+          ),
         ),
         ChangeNotifierProvider(create: (_) => TabSwitcher()),
       ],

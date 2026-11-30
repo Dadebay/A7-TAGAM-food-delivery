@@ -8,6 +8,7 @@ import '../models/cart_item.dart';
 import '../models/delivery_address.dart';
 import '../models/dish.dart';
 import '../models/order.dart';
+import '../models/delivery_slot.dart';
 import '../models/order_quote.dart';
 import '../models/order_status.dart';
 import '../network/api_client.dart';
@@ -73,6 +74,7 @@ class OrderRepository {
     /// every retry of the same basket — never regenerated while the outcome
     /// of a previous send is unknown.
     String? idempotencyKey,
+    DeliverySlot? deliverySlot,
   }) async {
     // The server's own `@ArrayMinSize(1)` rejects this with a 400 anyway,
     // but catching it here avoids a wasted round-trip for what's always a
@@ -99,6 +101,11 @@ class OrderRepository {
         discount: discount,
         changeFrom: changeFrom,
         placedAt: DateTime.now(),
+        scheduledDeliveryAt: deliverySlot?.start,
+        deliveryWindowStartAt: deliverySlot?.start,
+        deliveryWindowEndAt: deliverySlot?.end,
+        preparationStartsAt: deliverySlot?.preparationStartsAt,
+        isPreparationPending: deliverySlot != null,
         branchPoint: MockData.branchPoint,
         branchName: MockData.branchName,
         gifts: gifts
@@ -118,6 +125,7 @@ class OrderRepository {
     }
 
     final body = {
+      ...?deliverySlot?.requestFields,
       'items': items
           .map(
             (i) => {
@@ -194,25 +202,38 @@ class OrderRepository {
     return null;
   }
 
-  Future<void> rate(String orderId, int stars) async {
-    if (AppConfig.useMockData) return;
+  Future<int> rate(String orderId, int stars) async {
+    if (AppConfig.useMockData) return stars;
     final path = ApiPaths.rateOrder(orderId);
-    _rateLog('POST $path  body: {score: $stars}');
-    try {
-      final response = await _api.post(path, data: {'score': stars});
-      _rateLog('HTTP ${response.statusCode}  ${response.data}');
-    } catch (error) {
-      _rateLog('FAILED  $error');
-      rethrow;
+    final response = await _api.post(path, data: {'score': stars});
+    if (kDebugMode) {
+      debugPrint('[Rating] POST $path HTTP ${response.statusCode}');
     }
-  }
-
-  /// Debug only. The rating endpoint answers with the stored order, and what
-  /// it actually returns is the only way to tell "the server took it" apart
-  /// from "the app kept the star locally and nobody noticed".
-  static void _rateLog(String message) {
-    // ANSI: black on bright yellow, then yellow text.
-    debugPrint('\x1B[30;103m RATING \x1B[0m \x1B[93m$message\x1B[0m');
+    // A response can be lost after the one permitted rating was committed.
+    // On retry, read that saved value instead of treating 409 as success or
+    // trying to replace it. Evict the pre-rating GET before reconciling.
+    if (response.statusCode == 409) {
+      await _api.clearCache(RegExp(r'/orders(?:/|$|\?)'));
+      final saved = await order(orderId);
+      if (saved.rating != null) return saved.rating!;
+    }
+    _ensureSuccess(response);
+    final data = response.data;
+    if (data is! Map ||
+        data['orderId'] != orderId ||
+        data['score'] is! int ||
+        (data['score'] as int) < 1 ||
+        (data['score'] as int) > 5) {
+      throw const FormatException('Invalid rating confirmation');
+    }
+    // Offline fallback must not resurrect a cached, unrated order after a
+    // confirmed write. Cache maintenance cannot undo a committed rating.
+    try {
+      await _api.clearCache(RegExp(r'/orders(?:/|$|\?)'));
+    } catch (_) {
+      // The provider retains the confirmed value for this session too.
+    }
+    return data['score'] as int;
   }
 
   /// Cancels an order the customer can still back out of. The deployed
@@ -487,6 +508,19 @@ class OrderRepository {
     discount: (json['discount'] as num).toDouble(),
     version: (json['version'] as num?)?.toInt() ?? 1,
     placedAt: DateTime.parse(json['createdAt'] as String),
+    scheduledDeliveryAt: DateTime.tryParse(
+      json['scheduledDeliveryAt'] as String? ?? '',
+    ),
+    deliveryWindowStartAt: DateTime.tryParse(
+      json['deliveryWindowStartAt'] as String? ?? '',
+    ),
+    deliveryWindowEndAt: DateTime.tryParse(
+      json['deliveryWindowEndAt'] as String? ?? '',
+    ),
+    preparationStartsAt: DateTime.tryParse(
+      json['preparationStartsAt'] as String? ?? '',
+    ),
+    isPreparationPending: json['isPreparationPending'] == true,
     deliveredAt: _date(json['deliveredAt']),
     branchPoint: _branchPoint(json),
     branchName: json['branchName'] as String?,
@@ -500,7 +534,7 @@ class OrderRepository {
         .whereType<Map<String, dynamic>>()
         .map((e) => QuotedGift.fromJson(e, resolveImage: _absoluteImageUrl))
         .toList(),
-    loyaltyPointsEarned: (json['loyaltyPointsEarned'] as num?)?.toInt(),
+    loyaltyPointsEarned: json['loyaltyPointsEarned'] as num?,
     loyaltyPointsSpent: (json['loyaltyPointsSpent'] as num?)?.toInt(),
   );
 
@@ -540,6 +574,31 @@ class OrderRepository {
   /// server-side — without creating an order. This is the only source the
   /// app uses for the delivery fee and the promo discount shown before an
   /// order is placed; nothing here is guessed or computed on the client.
+  Future<DeliverySlots> deliverySlots(List<CartItem> items) async {
+    if (AppConfig.useMockData) {
+      return DeliverySlots(serverTime: DateTime.now().toUtc(), slots: const []);
+    }
+    final response = await _api.post(
+      '${ApiPaths.orders}/delivery-slots',
+      data: {
+        'items': items
+            .map(
+              (item) => {
+                'productId': item.dish.id,
+                if (item.variant != null) 'variantId': item.variant!.id,
+                'quantity': item.quantity,
+              },
+            )
+            .toList(),
+      },
+    );
+    final code = response.statusCode ?? 0;
+    if (code < 200 || code >= 300) {
+      throw OrderPlacementException(code, _extractServerMessage(response.data));
+    }
+    return DeliverySlots.fromJson(response.data as Map<String, dynamic>);
+  }
+
   Future<OrderQuote> quote({
     required List<CartItem> items,
     required double subtotal,
@@ -547,6 +606,7 @@ class OrderRepository {
     String? promoCode,
     List<CartGift> gifts = const [],
     LatLng? point,
+    DeliverySlot? deliverySlot,
   }) async {
     // An empty cart has nothing to price, and the server rejects it outright
     // ("items must contain at least 1 elements"). Checkout re-quotes whenever
@@ -590,6 +650,7 @@ class OrderRepository {
     }
 
     final body = {
+      ...?deliverySlot?.requestFields,
       'items': items
           .map(
             (i) => {

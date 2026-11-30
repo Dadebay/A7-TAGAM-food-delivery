@@ -16,3 +16,5 @@ Add topic files in `docs/learnings/` and list them here.
 ---
 
 **Last Updated**: 2026-08-27
+
+- `CUSTOMER_ANALYTICS.md` — backend event vocabulary, durable offline queue, owner report API and rollout.

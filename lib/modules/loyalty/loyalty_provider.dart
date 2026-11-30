@@ -48,7 +48,7 @@ class LoyaltyProvider extends ChangeNotifier {
   /// The balance to show, or null when there is nothing trustworthy to show
   /// yet. Callers must not substitute zero: "not loaded" and "no points"
   /// look the same to a customer and mean very different things.
-  int? get balance => _account?.pointsBalance;
+  num? get balance => _account?.pointsBalance;
 
   Future<void> loadGifts() async {
     if (_unavailable || _loadingGifts) return;

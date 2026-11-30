@@ -238,116 +238,6 @@ class _PromoFieldState extends State<_PromoField> {
   }
 }
 
-class _PaymentCard extends StatelessWidget {
-  const _PaymentCard({required this.strings});
-
-  final AppStrings strings;
-
-  @override
-  Widget build(BuildContext context) {
-    return _Card(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(strings.paymentMethodLabel, style: AppText.label),
-          const SizedBox(height: 12),
-          _PaymentOption(
-            icon: AppIcons.money,
-            label: strings.payCash,
-            selected: true,
-          ),
-          const SizedBox(height: 10),
-          _PaymentOption(
-            icon: AppIcons.creditCard,
-            label: strings.payCard,
-            badge: strings.payCardPhase2,
-            selected: false,
-            enabled: false,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PaymentOption extends StatelessWidget {
-  const _PaymentOption({
-    required this.icon,
-    required this.label,
-    required this.selected,
-    this.badge,
-    this.enabled = true,
-  });
-
-  final HugeIconData icon;
-  final String label;
-  final bool selected;
-  final String? badge;
-  final bool enabled;
-
-  @override
-  Widget build(BuildContext context) {
-    return Opacity(
-      opacity: enabled ? 1 : 0.5,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-        decoration: BoxDecoration(
-          color: selected
-              ? AppColors.brand.withValues(alpha: 0.08)
-              : AppColors.cream,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: selected ? AppColors.brand : Colors.transparent,
-            width: 1.5,
-          ),
-        ),
-        child: Row(
-          children: [
-            HugeIcon(
-              icon: icon,
-              color: selected ? AppColors.onBrand : AppColors.textSecondary,
-              size: 20,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                label,
-                style: AppText.body.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: selected
-                      ? AppColors.textPrimary
-                      : AppColors.textSecondary,
-                ),
-              ),
-            ),
-            if (badge != null)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: AppColors.divider,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  badge!,
-                  style: AppText.chip.copyWith(
-                    fontSize: 11,
-                    color: AppColors.textMuted,
-                  ),
-                ),
-              )
-            else if (selected)
-              const HugeIcon(
-                icon: AppIcons.checkCircle,
-                color: AppColors.onBrand,
-                size: 20,
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _TotalsCard extends StatelessWidget {
   const _TotalsCard({
     required this.cart,
@@ -380,9 +270,26 @@ class _TotalsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final pointsSpent = quote?.loyaltyPointsSpent;
     return _Card(
       child: Column(
         children: [
+          Row(
+            children: [
+              _SectionIcon(
+                icon: AppIcons.checkCircle,
+                color: AppColors.onBrand,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  strings.checkoutOrderSummary,
+                  style: AppText.h2.copyWith(fontSize: 17),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
           _Row(
             label: strings.dishesTotal,
             value: Fmt.money(quote?.subtotal ?? cart.subtotal),
@@ -402,6 +309,16 @@ class _TotalsCard extends StatelessWidget {
               label: strings.discountLabel,
               value: '-${Fmt.money(quote!.discount)}',
               valueColor: AppColors.orange,
+            ),
+          ],
+          // Gifts are paid in points, never money — so they sit as their own
+          // line and are not part of the total below.
+          if (pointsSpent != null && pointsSpent > 0) ...[
+            const SizedBox(height: 10),
+            _Row(
+              label: strings.checkoutPointsSpentLine,
+              value: strings.pointsValue(pointsSpent),
+              valueColor: AppColors.goldInk,
             ),
           ],
           const Padding(
@@ -562,18 +479,21 @@ class _LoyaltyCard extends StatelessWidget {
     required this.cart,
     required this.quote,
     required this.strings,
+    required this.balance,
   });
 
   final CartProvider cart;
   final OrderQuote? quote;
   final AppStrings strings;
 
+  /// The quote's echo of the balance, else the loyalty provider's own read.
+  final num? balance;
+
   @override
   Widget build(BuildContext context) {
     // The server's copy once it has answered; the local selection until
     // then, so the card is not blank while the quote is in flight.
     final gifts = quote?.gifts ?? const [];
-    final balance = quote?.pointsBalance;
     final spent = quote?.loyaltyPointsSpent;
     final earned = quote?.loyaltyPointsEarned;
 
@@ -581,8 +501,36 @@ class _LoyaltyCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(strings.giftsInCart, style: AppText.h2.copyWith(fontSize: 16)),
-          const SizedBox(height: 10),
+          Row(
+            children: [
+              _SectionIcon(icon: AppIcons.star, color: AppColors.gold),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  strings.checkoutSectionPoints,
+                  style: AppText.h2.copyWith(fontSize: 17),
+                ),
+              ),
+              // Add a gift — opens the gift shop.
+              IconButton(
+                tooltip: strings.checkoutPickGift,
+                visualDensity: VisualDensity.compact,
+                style: IconButton.styleFrom(
+                  backgroundColor: AppColors.brand,
+                  foregroundColor: AppColors.onBrand,
+                ),
+                icon: const HugeIcon(
+                  icon: AppIcons.add,
+                  color: AppColors.onBrand,
+                  size: 20,
+                ),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const GiftShopScreen()),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
           if (gifts.isNotEmpty)
             for (final gift in gifts) ...[
               Row(
@@ -642,11 +590,12 @@ class _LoyaltyCard extends StatelessWidget {
               ),
             ],
           if (balance != null || spent != null || earned != null) ...[
-            const Divider(height: 20),
+            if (gifts.isNotEmpty || cart.gifts.isNotEmpty)
+              const Divider(height: 20),
             if (balance != null)
               _Row(
                 label: strings.pointsBalanceLabel,
-                value: strings.pointsValue(balance),
+                value: strings.pointsValue(balance!),
               ),
             if (spent != null && spent > 0) ...[
               const SizedBox(height: 6),

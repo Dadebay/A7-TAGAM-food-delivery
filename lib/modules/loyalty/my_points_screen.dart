@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import '../../core/services/analytics_service.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:provider/provider.dart';
 
@@ -30,6 +31,7 @@ class _MyPointsScreenState extends State<MyPointsScreen> {
   @override
   void initState() {
     super.initState();
+    AnalyticsService.instance.screen('my_points');
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) context.read<LoyaltyProvider>().loadAccount();
     });
@@ -62,6 +64,8 @@ class _MyPointsScreenState extends State<MyPointsScreen> {
                 padding: const EdgeInsets.all(16),
                 children: [
                   _BalanceCard(balance: account?.pointsBalance, s: s),
+                  const SizedBox(height: 12),
+                  Text(s.pointsCreditedAfterDelivery, style: AppText.bodyMuted),
                   const SizedBox(height: 24),
                   // Liste dogrudan basliyordu; kisa bir baslik, bakiye ile
                   // altindaki satirlarin ayri iki sey oldugunu soyluyor.
@@ -86,7 +90,7 @@ class _MyPointsScreenState extends State<MyPointsScreen> {
 class _BalanceCard extends StatelessWidget {
   const _BalanceCard({required this.balance, required this.s});
 
-  final int? balance;
+  final num? balance;
   final AppStrings s;
 
   @override

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../localization/app_strings.dart';
 import '../models/order_status.dart';
@@ -10,10 +10,12 @@ class OrderStatusChip extends StatelessWidget {
     super.key,
     required this.status,
     required this.strings,
+    this.planned = false,
   });
 
   final OrderStatus status;
   final AppStrings strings;
+  final bool planned;
 
   @override
   Widget build(BuildContext context) {
@@ -24,7 +26,7 @@ class OrderStatusChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
-        label(status, strings),
+        planned ? strings.deliveryPlanned : label(status, strings),
         // Dar ekranda uzun bir durum adi ("Курьер в пути") rozeti tasiriyor;
         // rozet kuculdugunde metin kirpilsin, satiri itmesin.
         maxLines: 1,

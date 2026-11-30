@@ -6,6 +6,11 @@ import '../constants/app_config.dart';
 class Fmt {
   const Fmt._();
 
+  /// API loyalty amounts have at most two decimal places; keep small credits
+  /// and reversals visible without adding decimal zeros to whole-point gifts.
+  static String points(num value) =>
+      value.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
+
   /// "139 TMT".
   static String money(double value) {
     final formatter = NumberFormat.decimalPattern('ru');

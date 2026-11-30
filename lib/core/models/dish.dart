@@ -60,7 +60,7 @@ class Dish {
   ///
   /// Null on a server that does not know about loyalty yet, and on a dish
   /// the admin has not given a value to — both mean "show nothing".
-  final int? loyaltyPoints;
+  final num? loyaltyPoints;
 
   /// Toggled locally by [CatalogProvider.toggleFavorite]; this is what the
   /// heart icon on the dish card reflects.

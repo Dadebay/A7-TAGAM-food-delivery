@@ -35,6 +35,11 @@ class CustomerOrder {
     this.gifts = const [],
     this.loyaltyPointsEarned,
     this.loyaltyPointsSpent,
+    this.scheduledDeliveryAt,
+    this.deliveryWindowStartAt,
+    this.deliveryWindowEndAt,
+    this.preparationStartsAt,
+    this.isPreparationPending = false,
   });
 
   final String id;
@@ -59,7 +64,7 @@ class CustomerOrder {
   ///
   /// Earned points land only at `DELIVERED`, so a value here on an order
   /// still on its way is what it *will* earn.
-  final int? loyaltyPointsEarned;
+  final num? loyaltyPointsEarned;
   final int? loyaltyPointsSpent;
 
   bool get hasLoyalty =>
@@ -75,6 +80,11 @@ class CustomerOrder {
   int version;
 
   final DateTime placedAt;
+  final DateTime? scheduledDeliveryAt;
+  final DateTime? deliveryWindowStartAt;
+  final DateTime? deliveryWindowEndAt;
+  final DateTime? preparationStartsAt;
+  final bool isPreparationPending;
   DateTime? acceptedAt;
   DateTime? cookedAt;
   DateTime? deliveredAt;

@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import 'dart:math' as math;
+
+import 'package:material_ui/material_ui.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:provider/provider.dart';
 
@@ -18,8 +20,8 @@ import '../catalog/catalog_provider.dart';
 import '../cart/cart_provider.dart';
 import 'widgets/dish_photo_gallery.dart';
 
-/// A dish's own page — full-bleed photo, a white sheet of details riding
-/// up over it, then a shelf of other dishes from the same category so
+/// A dish's own page — full-bleed photo, details below its rounded edge,
+/// then a shelf of other dishes from the same category so
 /// browsing doesn't dead-end here.
 ///
 /// Replaces the old bottom sheet: a sheet is for a quick glance, but with a
@@ -38,20 +40,16 @@ class DishDetailScreen extends StatefulWidget {
 class _DishDetailScreenState extends State<DishDetailScreen> {
   /// Height of the dish photo.
   ///
-  /// A fixed 320 is right on a phone, where it is about three quarters of the
-  /// width. On a tablet the same number is a short band across a very wide
-  /// screen, and `BoxFit.cover` answers that shape by cropping almost
-  /// everything above and below the middle of the plate. Tying the height to
-  /// the width keeps the crop the same on every screen.
+  /// A taller phone photo scales with width on tablets and stays bounded on
+  /// shorter screens so the product details still have room below it.
   static double _photoHeightFor(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
     final height = MediaQuery.sizeOf(context).height;
-    // Never more than half the screen: the name, price and the add button
-    // still have to be visible without scrolling.
-    return (width * 0.72).clamp(320.0, height * 0.5);
+    return math.min(math.max(width * 0.86, 360.0), height * 0.55);
   }
 
-  static const _sheetOverlap = 26.0;
+  // Keep the details below the photo so its rounded bottom stays visible.
+  static const _sheetOverlap = 0.0;
 
   // Fixed at 1 — no on-page stepper; adjusting the quantity happens on the
   // grid's own quick-add stepper after the dish is in the cart.
@@ -181,27 +179,32 @@ class _DishDetailScreenState extends State<DishDetailScreen> {
                   ),
                 ),
                 flexibleSpace: FlexibleSpaceBar(
-                  background: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      DishPhotoGallery(
-                        dish: dish,
-                        photos: photos,
-                        controller: _photoController,
-                        index: _photoIndex,
-                        onPageChanged: (index) =>
-                            setState(() => _photoIndex = index),
-                        dotsBottomInset: _sheetOverlap + 14,
-                      ),
-                      if (dish.hasDiscount)
-                        Positioned(
-                          left: 16,
-                          bottom: _sheetOverlap + 14,
-                          child: IgnorePointer(
-                            child: _Badge(text: '-${dish.discountPercent}%'),
-                          ),
+                  background: ClipRRect(
+                    borderRadius: const BorderRadius.vertical(
+                      bottom: Radius.circular(20),
+                    ),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        DishPhotoGallery(
+                          dish: dish,
+                          photos: photos,
+                          controller: _photoController,
+                          index: _photoIndex,
+                          onPageChanged: (index) =>
+                              setState(() => _photoIndex = index),
+                          dotsBottomInset: _sheetOverlap + 14,
                         ),
-                    ],
+                        if (dish.hasDiscount)
+                          Positioned(
+                            left: 16,
+                            bottom: _sheetOverlap + 14,
+                            child: IgnorePointer(
+                              child: _Badge(text: '-${dish.discountPercent}%'),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -216,10 +219,7 @@ class _DishDetailScreenState extends State<DishDetailScreen> {
                         top: Radius.circular(28),
                       ),
                     ),
-                    // Extra top padding, beyond just the sheet's own
-                    // overlap into the photo — otherwise the name sits
-                    // right at the rounded edge, crowding the photo.
-                    padding: const EdgeInsets.fromLTRB(20, 46, 20, 24),
+                    padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -356,7 +356,6 @@ class _AddToCartBar extends StatelessWidget {
                     quantity: quantity,
                     note: note.text.trim().isEmpty ? null : note.text.trim(),
                   );
-                  AnalyticsService.instance.addedToCart(dish, quantity);
                   // Started before popping — the overlay it flies in is
                   // attached to the root navigator, so the animation keeps
                   // playing over whatever screen this pop reveals.

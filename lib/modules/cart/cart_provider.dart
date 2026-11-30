@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/services/analytics_service.dart';
 import '../../core/models/cart_gift.dart';
 import '../../core/models/cart_item.dart';
 import '../../core/models/dish.dart';
@@ -169,6 +170,13 @@ class CartProvider extends ChangeNotifier {
         CartItem(dish: dish, variant: variant, quantity: quantity, note: note),
       );
     }
+    unawaited(
+      AnalyticsService.instance.addedToCart(
+        dish,
+        quantity,
+        variantId: variant?.id,
+      ),
+    );
     _changed();
     return true;
   }
@@ -180,11 +188,40 @@ class CartProvider extends ChangeNotifier {
     }
     final existing = _lineFor(dish, variant);
     if (existing == null) return;
+    final delta = quantity - existing.quantity;
+    if (delta > 0) {
+      unawaited(
+        AnalyticsService.instance.addedToCart(
+          dish,
+          delta,
+          variantId: variant?.id,
+        ),
+      );
+    }
+    if (delta < 0) {
+      unawaited(
+        AnalyticsService.instance.removedFromCart(
+          dish,
+          -delta,
+          variantId: variant?.id,
+        ),
+      );
+    }
     existing.quantity = quantity;
     _changed();
   }
 
   void remove(Dish dish, {DishVariant? variant}) {
+    final removed = _lineFor(dish, variant);
+    if (removed != null) {
+      unawaited(
+        AnalyticsService.instance.removedFromCart(
+          dish,
+          removed.quantity,
+          variantId: variant?.id,
+        ),
+      );
+    }
     _items.removeWhere(
       (i) => i.dish.id == dish.id && i.variant?.id == variant?.id,
     );
@@ -195,7 +232,10 @@ class CartProvider extends ChangeNotifier {
     _changed();
   }
 
-  void clear() {
+  void clear({bool afterOrder = false}) {
+    if (!afterOrder && _items.isNotEmpty) {
+      unawaited(AnalyticsService.instance.cartCleared());
+    }
     _items.clear();
     _gifts.clear();
     _changed();
@@ -233,7 +273,7 @@ class CartProvider extends ChangeNotifier {
   /// is not the same as zero. Blocking on it would refuse a customer who can
   /// in fact afford the gift, so an unknown balance lets the attempt through
   /// and the server — which prices the order for real — has the final say.
-  GiftBlock giftBlock(LoyaltyGift gift, {int? balance}) {
+  GiftBlock giftBlock(LoyaltyGift gift, {num? balance}) {
     if (_items.isEmpty) return const GiftBlock.noFood();
 
     final inCart = giftQuantityOf(gift.id);
@@ -270,7 +310,7 @@ class CartProvider extends ChangeNotifier {
   /// Adds one of [gift], or bumps an existing line. Returns false when the
   /// cart has no food yet, when a tenth distinct gift would be added, or
   /// when the line is already at ten — the caller shows why.
-  bool addGift(LoyaltyGift gift, {int quantity = 1, int? balance}) {
+  bool addGift(LoyaltyGift gift, {int quantity = 1, num? balance}) {
     if (!canAddGifts) return false;
     // The same gate the button uses, applied again at the point of change:
     // the balance can move between the frame that drew the button and the
@@ -335,7 +375,7 @@ class GiftBlock {
 
   /// How many points short the cart would be. Only meaningful for
   /// [GiftBlockReason.notEnoughPoints].
-  final int shortfall;
+  final num shortfall;
 
   bool get allowed => reason == GiftBlockReason.none;
 }

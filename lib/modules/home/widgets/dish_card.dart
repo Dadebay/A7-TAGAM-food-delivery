@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:provider/provider.dart';
 
@@ -59,7 +59,10 @@ class DishCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(_radius),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: onTap,
+          onTap: () {
+            AnalyticsService.instance.dishTapped(dish);
+            onTap();
+          },
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -68,7 +71,12 @@ class DishCard extends StatelessWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    DishCardGallery(dish: dish),
+                    ClipRRect(
+                      borderRadius: const BorderRadius.vertical(
+                        bottom: Radius.circular(_radius),
+                      ),
+                      child: DishCardGallery(dish: dish),
+                    ),
                     if (dish.hasDiscount)
                       Positioned(
                         top: 8,
@@ -140,7 +148,13 @@ class DishCard extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 6),
-                      _QuickAdd(dish: dish, onOpenDetail: onTap),
+                      _QuickAdd(
+                        dish: dish,
+                        onOpenDetail: () {
+                          AnalyticsService.instance.dishTapped(dish);
+                          onTap();
+                        },
+                      ),
                     ],
                   ),
                 ),
@@ -274,7 +288,6 @@ class _QuickAdd extends StatelessWidget {
                   onDecrease: () => cart.setQuantity(dish, quantity - 1),
                   onIncrease: () {
                     cart.add(dish);
-                    AnalyticsService.instance.addedToCart(dish, 1);
                     CartFlyAnimation.runFrom(
                       fromContext: context,
                       imageUrl: dish.imageUrl,
@@ -285,7 +298,6 @@ class _QuickAdd extends StatelessWidget {
                   key: const ValueKey('add'),
                   onTap: () {
                     cart.add(dish);
-                    AnalyticsService.instance.addedToCart(dish, 1);
                     CartFlyAnimation.runFrom(
                       fromContext: context,
                       imageUrl: dish.imageUrl,

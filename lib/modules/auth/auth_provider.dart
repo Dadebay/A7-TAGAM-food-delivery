@@ -22,6 +22,7 @@ class AuthProvider extends ChangeNotifier {
   bool _busy = false;
   bool _codeRejected = false;
   String? _requestError;
+  bool _smsUnavailable = false;
   String? _verifyError;
   bool _profileBusy = false;
 
@@ -30,6 +31,10 @@ class AuthProvider extends ChangeNotifier {
   bool get busy => _busy;
   bool get codeRejected => _codeRejected;
   String? get requestError => _requestError;
+
+  /// True when the code could not be sent because the server or SMS
+  /// gateway failed (as opposed to a validation message from the server).
+  bool get smsUnavailable => _smsUnavailable;
   String? get verifyError => _verifyError;
   bool get isSignedIn => _stage == AuthStage.authenticated;
   String get displayName => _repository.displayName;
@@ -54,16 +59,26 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> requestCode(String phone, {String name = ''}) async {
+  /// Returns `true` when the code was sent.
+  Future<bool> requestCode(String phone, {String name = ''}) async {
     _phone = phone;
     _name = name.trim();
     _requestError = null;
+    _smsUnavailable = false;
     _setBusy(true);
     try {
       await _repository.requestCode(phone);
       _stage = AuthStage.code;
-    } catch (error) {
-      _requestError = error.toString().replaceFirst('Bad state: ', '');
+      return true;
+    } on StateError catch (error) {
+      // A message the server chose on purpose (rate limit, bad phone...).
+      _requestError = error.message;
+      return false;
+    } catch (_) {
+      // Network failure, 5xx, SMS gateway down: nothing the user typed was
+      // wrong, so say the service is unavailable instead of a raw error.
+      _smsUnavailable = true;
+      return false;
     } finally {
       _setBusy(false);
     }

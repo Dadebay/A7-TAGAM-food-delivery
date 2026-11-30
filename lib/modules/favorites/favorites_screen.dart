@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import '../../core/services/analytics_service.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:provider/provider.dart';
 
@@ -24,6 +25,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
   @override
   void initState() {
     super.initState();
+    AnalyticsService.instance.screen('favorites');
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => context.read<CatalogProvider>().syncFavorites(),
     );

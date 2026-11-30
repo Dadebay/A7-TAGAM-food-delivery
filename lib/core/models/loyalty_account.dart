@@ -17,7 +17,7 @@ class LoyaltyEntry {
 
   /// Signed: positive for what was added, negative for what was taken. Shown
   /// as it arrives — the app never re-derives the sign from [kind].
-  final int points;
+  final num points;
 
   final DateTime? createdAt;
 
@@ -29,7 +29,7 @@ class LoyaltyEntry {
       'REVERSE_EARN' => LoyaltyEntryKind.reverseEarn,
       _ => LoyaltyEntryKind.unknown,
     },
-    points: (json['points'] as num?)?.toInt() ?? 0,
+    points: json['points'] as num? ?? 0,
     createdAt: DateTime.tryParse(json['createdAt'] as String? ?? ''),
   );
 }
@@ -44,12 +44,12 @@ class LoyaltyAccount {
   ///
   /// It can be negative — cancelling an order after its points were already
   /// earned takes them back — and is displayed as it arrives.
-  final int pointsBalance;
+  final num pointsBalance;
 
   final List<LoyaltyEntry> entries;
 
   factory LoyaltyAccount.fromJson(Map<String, dynamic> json) => LoyaltyAccount(
-    pointsBalance: (json['pointsBalance'] as num?)?.toInt() ?? 0,
+    pointsBalance: json['pointsBalance'] as num? ?? 0,
     entries: (json['entries'] as List<dynamic>? ?? const [])
         .whereType<Map<String, dynamic>>()
         .map(LoyaltyEntry.fromJson)

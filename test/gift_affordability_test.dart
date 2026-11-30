@@ -58,6 +58,16 @@ void main() {
       expect(cart.gifts.single.gift.id, 'cola');
     });
 
+    test('fractional balances keep the actual shortfall', () {
+      final cart = cartWithFood();
+      expect(
+        cart.giftBlock(cola, balance: 39.35).shortfall,
+        closeTo(0.65, 0.000001),
+      );
+      expect(cart.addGift(cola, balance: 39.35), isFalse);
+      expect(cart.addGift(cola, balance: 40.65), isTrue);
+    });
+
     test('the balance is measured against the whole cart, not one gift', () {
       // 60 points buys one 40-point gift but not a second.
       final cart = cartWithFood();

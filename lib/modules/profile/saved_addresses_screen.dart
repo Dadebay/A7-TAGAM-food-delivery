@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import '../../core/services/analytics_service.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:provider/provider.dart';
 
@@ -30,6 +31,7 @@ class _SavedAddressesScreenState extends State<SavedAddressesScreen> {
   @override
   void initState() {
     super.initState();
+    AnalyticsService.instance.screen('saved_addresses');
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<AddressProvider>().load();
     });

@@ -9,6 +9,7 @@ import '../../core/models/cart_gift.dart';
 import '../../core/models/cart_item.dart';
 import '../../core/models/delivery_address.dart';
 import '../../core/models/order.dart';
+import '../../core/models/delivery_slot.dart';
 import '../../core/models/order_quote.dart';
 import '../../core/models/order_status.dart';
 import '../../core/services/location_service.dart';
@@ -22,21 +23,29 @@ import '../../core/services/routing_service.dart';
 /// sequence out locally on a compressed clock, purely so the tracking screen
 /// has something honest to show.
 class OrderProvider extends ChangeNotifier {
-  OrderProvider({required OrderRepository repository, RoutingService? routing})
-    : _repository = repository,
-      _routing = routing ?? RoutingService();
+  OrderProvider({
+    required OrderRepository repository,
+    RoutingService? routing,
+    this.onLoyaltyChanged,
+  }) : _repository = repository,
+       _routing = routing ?? RoutingService();
 
   final OrderRepository _repository;
   final RoutingService _routing;
+
+  /// Re-read the server wallet when an observed status can move its balance.
+  final VoidCallback? onLoyaltyChanged;
 
   List<CustomerOrder> _orders = [];
   bool _loading = true;
   Object? _error;
   bool _disposed = false;
+  final Set<String> _ratingOrders = {};
 
   List<CustomerOrder> get orders => _orders;
   bool get loading => _loading;
   Object? get error => _error;
+  bool isRating(String orderId) => _ratingOrders.contains(orderId);
 
   CustomerOrder? get activeOrder {
     for (final order in _orders) {
@@ -50,7 +59,17 @@ class OrderProvider extends ChangeNotifier {
     _error = null;
     notifyListeners();
     try {
-      _orders = await _repository.orders();
+      final previous = {for (final order in _orders) order.id: order.status};
+      final updated = await _repository.orders();
+      for (final order in updated) {
+        _retainConfirmedRating(order);
+      }
+      _orders = updated;
+      if (_orders.any(
+        (order) => _loyaltyChanged(previous[order.id], order.status),
+      )) {
+        onLoyaltyChanged?.call();
+      }
     } catch (error) {
       _error = error;
     } finally {
@@ -70,6 +89,7 @@ class OrderProvider extends ChangeNotifier {
     String? orderComment,
     List<CartGift> gifts = const [],
     String? idempotencyKey,
+    DeliverySlot? deliverySlot,
   }) async {
     final order = await _repository.place(
       items: items,
@@ -82,10 +102,13 @@ class OrderProvider extends ChangeNotifier {
       orderComment: orderComment,
       gifts: gifts,
       idempotencyKey: idempotencyKey,
+      deliverySlot: deliverySlot,
     );
     _orders = [order, ..._orders];
     notifyListeners();
-    if (AppConfig.useMockData) unawaited(_simulate(order));
+    if (AppConfig.useMockData && deliverySlot == null) {
+      unawaited(_simulate(order));
+    }
     return order;
   }
 
@@ -100,6 +123,7 @@ class OrderProvider extends ChangeNotifier {
     String? promoCode,
     List<CartGift> gifts = const [],
     LatLng? point,
+    DeliverySlot? deliverySlot,
   }) => _repository.quote(
     items: items,
     subtotal: subtotal,
@@ -107,12 +131,38 @@ class OrderProvider extends ChangeNotifier {
     promoCode: promoCode,
     gifts: gifts,
     point: point,
+    deliverySlot: deliverySlot,
   );
 
+  Future<DeliverySlots> deliverySlots(List<CartItem> items) =>
+      _repository.deliverySlots(items);
+
   Future<void> rate(CustomerOrder order, int stars) async {
-    order.rating = stars;
+    if (isRating(order.id) || order.rating != null) return;
+    _ratingOrders.add(order.id);
     notifyListeners();
-    await _repository.rate(order.id, stars);
+    try {
+      final confirmed = await _repository.rate(order.id, stars);
+      order.rating = confirmed;
+      // Tracking/history can replace the object while the request is in flight.
+      for (final current in _orders) {
+        if (current.id == order.id) current.rating = confirmed;
+      }
+    } finally {
+      _ratingOrders.remove(order.id);
+      if (!_disposed) notifyListeners();
+    }
+  }
+
+  void _retainConfirmedRating(CustomerOrder updated) {
+    // Ratings are immutable. An older poll or offline cache cannot erase a
+    // rating that this provider has already received from the server.
+    for (final current in _orders) {
+      if (current.id == updated.id) {
+        updated.rating ??= current.rating;
+        break;
+      }
+    }
   }
 
   /// Cancels an order the customer can still back out of. The server only
@@ -138,6 +188,7 @@ class OrderProvider extends ChangeNotifier {
     );
     final index = _orders.indexWhere((o) => o.id == order.id);
     if (index != -1) _orders[index] = updated;
+    onLoyaltyChanged?.call();
     notifyListeners();
   }
 
@@ -188,7 +239,15 @@ class OrderProvider extends ChangeNotifier {
 
       _logTracking(updated, courierNote, routeNote);
 
-      _orders[index] = updated;
+      // History can be reloaded/reordered while tracking is in flight.
+      final currentIndex = _orders.indexWhere((order) => order.id == orderId);
+      if (currentIndex == -1 || _disposed) return;
+      final previousStatus = _orders[currentIndex].status;
+      _retainConfirmedRating(updated);
+      _orders[currentIndex] = updated;
+      if (_loyaltyChanged(previousStatus, updated.status)) {
+        onLoyaltyChanged?.call();
+      }
       notifyListeners();
     } catch (error) {
       // The last known order state remains visible while the device is offline.
@@ -197,6 +256,11 @@ class OrderProvider extends ChangeNotifier {
       }
     }
   }
+
+  bool _loyaltyChanged(OrderStatus? previous, OrderStatus current) =>
+      previous != null &&
+      previous != current &&
+      (current == OrderStatus.delivered || current == OrderStatus.cancelled);
 
   /// Says, in one place, why the tracking map does or does not have a line to
   /// draw. Every piece behind it can come back empty for its own reason, and

@@ -19,13 +19,19 @@ class CheckoutPricing {
     required OrderQuote? quote,
     required double? addressDeliveryFee,
     required int? etrapId,
+    bool preferOrderQuote = false,
   }) {
-    final deliveryFee = etrapId != null
+    final authoritativeQuote =
+        preferOrderQuote && quote != null && !quote.isEstimate;
+    final deliveryFee = etrapId != null || authoritativeQuote
         ? (quote?.deliveryFee ?? AppConfig.fallbackDeliveryFee)
         : (addressDeliveryFee ?? AppConfig.fallbackDeliveryFee);
     return CheckoutPricing(
       deliveryFee: deliveryFee,
-      deliveryIsQuoted: etrapId != null && quote != null && !quote.isEstimate,
+      deliveryIsQuoted:
+          (etrapId != null || authoritativeQuote) &&
+          quote != null &&
+          !quote.isEstimate,
       total: quote == null
           ? subtotal + deliveryFee
           : quote.total - quote.deliveryFee + deliveryFee,

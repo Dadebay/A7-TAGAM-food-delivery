@@ -1,5 +1,6 @@
+import 'widgets/order_delivery_window.dart';
 import 'dart:async';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hugeicons/hugeicons.dart';
 
 import '../../core/constants/app_config.dart';
@@ -159,11 +160,16 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                     ],
                   ),
                 ),
-                OrderStatusChip(status: status, strings: s),
+                OrderStatusChip(
+                  status: status,
+                  strings: s,
+                  planned: order.isPreparationPending,
+                ),
               ],
             ),
           ),
           const SizedBox(height: 12),
+          OrderDeliveryWindow(order: order, strings: s),
           if (status == OrderStatus.delivered) ...[
             _Card(
               child: OrderRatingRow(order: order, strings: s),
