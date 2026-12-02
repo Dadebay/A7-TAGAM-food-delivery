@@ -30,63 +30,162 @@ Future<void> showOptionalUpdateSheet(BuildContext context) async {
 class _OptionalUpdateSheet extends StatelessWidget {
   const _OptionalUpdateSheet();
 
+  /// Release notes arrive as one string; each line becomes a bullet so a
+  /// list of changes reads as a list rather than a wall of text.
+  static List<String> _bullets(String? notes) => (notes ?? '')
+      .split(RegExp(r'[\r\n]+'))
+      .map((line) => line.replaceFirst(RegExp(r'^\s*[-•*]\s*'), '').trim())
+      .where((line) => line.isNotEmpty)
+      .toList();
+
   @override
   Widget build(BuildContext context) {
     final s = context.s;
     final update = context.read<AppUpdateService>();
-    final notes = update.info?.releaseNotes(
-      context.watch<LocaleProvider>().locale.languageCode,
+    final bullets = _bullets(
+      update.info?.releaseNotes(
+        context.watch<LocaleProvider>().locale.languageCode,
+      ),
     );
+    final latest = update.info?.latestVersion;
+    final current = update.currentVersion;
+    final showVersions =
+        latest != null && latest.isNotEmpty && current.isNotEmpty;
 
     return Container(
       decoration: const BoxDecoration(
         color: AppColors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
-      padding: const EdgeInsets.fromLTRB(24, 12, 24, 28),
+      padding: const EdgeInsets.fromLTRB(24, 12, 24, 20),
       child: SafeArea(
         top: false,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 40,
+              width: 44,
               height: 4,
               decoration: BoxDecoration(
                 color: AppColors.divider,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 26),
+            // Soft halo → disc → icon, so the sheet has one clear focal point.
             Container(
-              width: 62,
-              height: 62,
-              decoration: BoxDecoration(
+              width: 112,
+              height: 112,
+              decoration: const BoxDecoration(
                 shape: BoxShape.circle,
                 color: AppColors.orangeSoft,
               ),
-              child: const HugeIcon(
-                icon: HugeIcons.strokeRoundedDownload04,
-                color: AppColors.orange,
-                size: 28,
+              alignment: Alignment.center,
+              child: Container(
+                width: 80,
+                height: 80,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: AppColors.white,
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.orange.withValues(alpha: 0.22),
+                      blurRadius: 18,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
+                ),
+                alignment: Alignment.center,
+                child: const HugeIcon(
+                  icon: HugeIcons.strokeRoundedDownload04,
+                  color: AppColors.orange,
+                  size: 38,
+                ),
               ),
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 20),
             Text(
               s.updateAvailableTitle,
               textAlign: TextAlign.center,
               style: AppText.h1.copyWith(
-                fontSize: 21,
+                fontSize: 22,
                 color: AppColors.textPrimary,
               ),
             ),
-            const SizedBox(height: 8),
-            Text(
-              notes == null || notes.isEmpty ? s.updateAvailableBody : notes,
-              textAlign: TextAlign.center,
-              style: AppText.bodyMuted.copyWith(height: 1.45),
-            ),
-            const SizedBox(height: 24),
+            if (showVersions) ...[
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.neutralGrey,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  '$current  →  $latest',
+                  style: AppText.chip.copyWith(
+                    color: AppColors.textSecondary,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(height: 18),
+            if (bullets.isEmpty)
+              Text(
+                s.updateAvailableBody,
+                textAlign: TextAlign.center,
+                style: AppText.bodyMuted.copyWith(height: 1.45),
+              )
+            else
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                decoration: BoxDecoration(
+                  color: AppColors.brandLight.withValues(alpha: 0.28),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 180),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (final line in bullets)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 4),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Padding(
+                                  padding: EdgeInsets.only(top: 2),
+                                  child: Icon(
+                                    Icons.check_circle_rounded,
+                                    size: 18,
+                                    color: AppColors.orange,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    line,
+                                    style: AppText.body.copyWith(
+                                      color: AppColors.textPrimary,
+                                      height: 1.35,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            const SizedBox(height: 22),
             AppButton(
               label: s.updateNow,
               onPressed: () {
@@ -94,7 +193,7 @@ class _OptionalUpdateSheet extends StatelessWidget {
                 update.openStore();
               },
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 4),
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
               child: Text(

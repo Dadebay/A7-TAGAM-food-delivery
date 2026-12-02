@@ -16,6 +16,9 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_icons.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/services/analytics_service.dart';
+import '../../core/services/geocoding_service.dart';
+import '../../core/services/location_service.dart';
+import '../../core/models/saved_address.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/app_button.dart';
 import '../../core/widgets/responsive.dart';
@@ -150,13 +153,74 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       // Nothing else loads the customer's saved/active address before this
       // screen watches it — without this, "place order" stays disabled
       // even when they already have an address on file.
-      final addresses = context.read<AddressProvider>();
-      if (addresses.address == null) addresses.load();
+      unawaited(_prepareAddress());
       // Whether orders are being taken at all. The provider re-reads this
       // by itself when the app returns from the background, so a phone left
       // on this screen overnight does not keep showing yesterday's "open".
       unawaited(context.read<OrderingHoursProvider>().refresh());
     });
+  }
+
+  /// Loads the address book, then makes the phone's own position the delivery
+  /// address so the customer starts from where they are. A refused permission
+  /// or a missing fix just leaves their active saved address in place.
+  Future<void> _prepareAddress() async {
+    final addresses = context.read<AddressProvider>();
+    final location = context.read<LocationService>();
+    final geocoder = context.read<GeocodingService>();
+    await addresses.load();
+    if (!mounted) return;
+    await addresses.useCurrentLocation(location: location, geocoder: geocoder);
+  }
+
+  Future<void> _useMyLocation() async {
+    final addresses = context.read<AddressProvider>();
+    final location = context.read<LocationService>();
+    final geocoder = context.read<GeocodingService>();
+    final s = context.sr;
+    final ok = await addresses.useCurrentLocation(
+      location: location,
+      geocoder: geocoder,
+    );
+    if (ok || !mounted) return;
+    AppSnackBar.show(
+      context,
+      message: location.isBlocked
+          ? '${s.locationDenied} — ${s.locationDeniedHint}'
+          : s.locationNoFix,
+      kind: AppSnackKind.error,
+    );
+  }
+
+  Future<void> _pickSaved() async {
+    final addresses = context.read<AddressProvider>();
+    if (addresses.saved.isEmpty) await addresses.load();
+    if (!mounted) return;
+    final chosen = await showModalBottomSheet<SavedAddress>(
+      context: context,
+      backgroundColor: AppColors.white,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) => _SavedAddressSheet(
+        strings: context.sr,
+        items: addresses.saved,
+        current: addresses.isCurrentLocation ? null : addresses.address,
+      ),
+    );
+    if (chosen == null || !mounted) return;
+    try {
+      await addresses.selectSaved(chosen);
+    } catch (_) {
+      if (mounted) {
+        AppSnackBar.show(
+          context,
+          message: context.sr.addressNotSaved,
+          kind: AppSnackKind.error,
+        );
+      }
+    }
   }
 
   @override
@@ -672,7 +736,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             _AddressCard(
               address: address,
               strings: s,
+              isCurrentLocation: addressProvider.isCurrentLocation,
+              locating: addressProvider.locating,
+              hasSaved: addressProvider.saved.isNotEmpty,
               onTap: () => _pickAddress(address),
+              onUseLocation: _useMyLocation,
+              onPickSaved: _pickSaved,
             ),
             const SizedBox(height: 12),
             _ItemsCard(cart: cart, strings: s),

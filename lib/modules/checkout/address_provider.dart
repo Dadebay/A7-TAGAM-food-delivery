@@ -6,6 +6,8 @@ import '../../core/models/delivery_address.dart';
 import '../../core/models/delivery_config.dart';
 import '../../core/models/delivery_quote.dart';
 import '../../core/models/saved_address.dart';
+import '../../core/services/geocoding_service.dart';
+import '../../core/services/location_service.dart';
 import '../../core/data/address_repository.dart';
 import '../../core/data/delivery_repository.dart';
 
@@ -91,11 +93,63 @@ class AddressProvider extends ChangeNotifier {
   /// the server quoted. Screens must mark it as approximate.
   bool get quoteIsEstimate => _quote?.isFallback ?? false;
 
+  /// True while [_address] came from the phone's own position rather than a
+  /// map pin or a saved entry. Checkout labels it so the customer knows the
+  /// app guessed and can switch to a saved address instead.
+  bool _isCurrentLocation = false;
+  bool get isCurrentLocation => _isCurrentLocation;
+
+  bool _locating = false;
+  bool get locating => _locating;
+
   void set(DeliveryAddress address) {
     _log('address set  ${_describe(address)} → quote cleared, one is due');
     _address = address;
+    _isCurrentLocation = false;
     _quote = null;
     notifyListeners();
+  }
+
+  /// Makes the phone's current position the delivery address.
+  ///
+  /// The point comes from [LocationService] and its readable line from the
+  /// backend geocoder. When the geocoder has no line the coordinates stand in,
+  /// so the customer is never left without an address to confirm. Nothing is
+  /// saved to the address book — it is only the answer for this order until
+  /// the customer picks a saved address or moves the pin.
+  ///
+  /// Returns false, leaving the current address untouched, when no position
+  /// could be had (permission refused, location off, no fix).
+  Future<bool> useCurrentLocation({
+    required LocationService location,
+    required GeocodingService geocoder,
+  }) async {
+    if (_locating) return false;
+    _locating = true;
+    notifyListeners();
+    try {
+      final point = await location.fetch();
+      if (point == null) return false;
+      final line = await geocoder.reverseGeocode(point);
+      final label = (line == null || line.trim().isEmpty)
+          ? '${point.latitude.toStringAsFixed(5)}, '
+                '${point.longitude.toStringAsFixed(5)}'
+          : line;
+      set(
+        DeliveryAddress(
+          district: DeliveryAddress.tidyLine(label),
+          house: '',
+          point: point,
+        ),
+      );
+      _isCurrentLocation = true;
+      return true;
+    } catch (_) {
+      return false;
+    } finally {
+      _locating = false;
+      notifyListeners();
+    }
   }
 
   /// True while a quote request is in the air. The fee shown meanwhile is
@@ -303,6 +357,7 @@ class AddressProvider extends ChangeNotifier {
     );
     await _repository.activate(address.id);
     _address = address.address;
+    _isCurrentLocation = false;
     _quote = null;
     _saved = _saved
         .map(

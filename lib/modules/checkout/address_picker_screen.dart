@@ -9,6 +9,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/app_config.dart';
+import '../../core/localization/app_strings.dart';
 import '../../core/localization/locale_provider.dart';
 import '../../core/models/delivery_address.dart';
 import '../../core/models/geocoding_result.dart';
@@ -93,18 +94,6 @@ class _AddressPickerScreenState extends State<AddressPickerScreen> {
   // the address itself. A match they pick fills the district field with a
   // real, mapped place — the same guarantee dragging the pin already gives,
   // just reachable without knowing where on the map to look.
-  final TextEditingController _search = TextEditingController();
-  final FocusNode _searchFocus = FocusNode();
-  List<GeocodingResult> _searchResults = const [];
-  bool _searchAttempted = false;
-  bool _searching = false;
-  Timer? _searchDebounce;
-
-  /// En son sunucuya sorulan metin. Ayni sorgunun tekrar gitmesini engelliyor
-  /// — kullanici bir harf silip geri yazdiginda kotadan bir istek daha
-  /// harcanmasin diye.
-  String _lastSearchedQuery = '';
-
   @override
   void initState() {
     super.initState();
@@ -113,11 +102,6 @@ class _AddressPickerScreenState extends State<AddressPickerScreen> {
     for (final c in [_district, _house, _entrance, _floor, _apartment, _note]) {
       c.addListener(_onFieldChanged);
     }
-    _search.addListener(_onFieldChanged);
-    _search.addListener(_onSearchTextChanged);
-    // The bottom sheet hides while this has focus — see `build` — so a
-    // focus change alone (not just a keystroke) has to trigger a rebuild.
-    _searchFocus.addListener(_onFieldChanged);
     // Yeni adres: haritayi kullanicinin bulundugu yere getir. Kayitli bir
     // adres duzenleniyorsa harita zaten onun uzerinde aciliyor ve pin
     // tasinana kadar adres oldugu gibi kaliyor.
@@ -129,10 +113,7 @@ class _AddressPickerScreenState extends State<AddressPickerScreen> {
     for (final c in [_district, _house, _entrance, _floor, _apartment, _note]) {
       c.dispose();
     }
-    _search.dispose();
-    _searchFocus.dispose();
     _dragEndTimer?.cancel();
-    _searchDebounce?.cancel();
     super.dispose();
   }
 
@@ -186,65 +167,16 @@ class _AddressPickerScreenState extends State<AddressPickerScreen> {
     });
   }
 
-  /// Starts a search a beat after typing stops, so results appear without
-  /// the customer having to reach for the search button.
-  ///
-  /// The delay is not cosmetic: the backend throttles this endpoint to 10
-  /// calls a minute, and firing per keystroke would spend that budget on a
-  /// single word. Waiting for the pause, refusing anything under three
-  /// characters and skipping a query already asked keeps a normal search to
-  /// one request.
-  void _onSearchTextChanged() {
-    _searchDebounce?.cancel();
-    final query = _search.text.trim();
-    if (query.length < 3) {
-      // Below the threshold there is nothing to show, and leaving the last
-      // hits up would have them read as matches for what is on screen now.
-      if (_searchResults.isNotEmpty || _searchAttempted) {
-        setState(() {
-          _searchResults = const [];
-          _searchAttempted = false;
-        });
-      }
-      return;
-    }
-    if (query == _lastSearchedQuery) return;
-    _searchDebounce = Timer(
-      const Duration(milliseconds: 600),
-      () => unawaited(_runSearch()),
+  /// Opens the search sheet and applies whichever place the customer picks.
+  Future<void> _openSearch() async {
+    final result = await showModalBottomSheet<GeocodingResult>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _AddressSearchSheet(geocoder: _geocoder),
     );
-  }
-
-  /// Runs from the debounce above, or straight away on an explicit submit —
-  /// the enter key or the search button, which cancel the pending timer so
-  /// the same query cannot go twice.
-  Future<void> _runSearch() async {
-    _searchDebounce?.cancel();
-    final query = _search.text.trim();
-    if (query.length < 3) return;
-    _lastSearchedQuery = query;
-    setState(() {
-      _searching = true;
-      _searchAttempted = true;
-    });
-    final results = await _geocoder.search(query);
-    if (!mounted) return;
-    setState(() {
-      _searching = false;
-      _searchResults = results;
-    });
-  }
-
-  /// The search field's own × — clears the query, drops any stale results
-  /// so they can't flash back up if the same text is typed again, and
-  /// unfocuses so the keyboard closes and the bottom sheet slides back in.
-  void _clearSearch() {
-    setState(() {
-      _searchResults = const [];
-      _searchAttempted = false;
-    });
-    _search.clear();
-    _searchFocus.unfocus();
+    if (result != null && mounted) _applySearchResult(result);
   }
 
   /// A search hit is exactly as trustworthy as a dropped pin — it is a real
@@ -254,11 +186,7 @@ class _AddressPickerScreenState extends State<AddressPickerScreen> {
     setState(() {
       _center = result.point;
       _district.text = DeliveryAddress.tidyLine(result.label);
-      _searchResults = const [];
-      _searchAttempted = false;
     });
-    _search.clear();
-    _searchFocus.unfocus();
     _map.move(_center, AppConfig.pickZoom);
   }
 
@@ -473,41 +401,12 @@ class _AddressPickerScreenState extends State<AddressPickerScreen> {
                         icon: AppIcons.back,
                         onTap: () => Navigator.of(context).maybePop(),
                       ),
-                      const SizedBox(width: 10),
-                      // The only place left where the customer types free
-                      // text — a search query, not the address itself. What
-                      // ends up in the district field below always comes
-                      // from picking a result here, dragging the pin, or a
-                      // saved address, never straight from this box.
-                      Expanded(
-                        child: _AddressSearchField(
-                          controller: _search,
-                          focusNode: _searchFocus,
-                          hint: s.addressSearchHint,
-                          loading: _searching,
-                          onSubmit: _runSearch,
-                          onClear: _clearSearch,
-                        ),
-                      ),
+                      const Spacer(),
+                      // Search lives in a sheet: one small button here, the
+                      // field and the results get the room they need there.
+                      _MapButton(icon: AppIcons.search, onTap: _openSearch),
                     ],
                   ),
-                  // Gated on the query text, not focus: an on-screen
-                  // keyboard's own "search" key can submit and drop focus
-                  // in the same instant on some OEM keyboards, and results
-                  // arrive a moment later — tying visibility to focus meant
-                  // the panel could finish loading a real match and simply
-                  // never show it.
-                  if (_search.text.trim().isNotEmpty &&
-                      (_searchResults.isNotEmpty ||
-                          (_searchAttempted && !_searching))) ...[
-                    const SizedBox(height: 8),
-                    _AddressSearchResults(
-                      results: _searchResults,
-                      noResultsLabel: s.addressSearchNoResults,
-                      alsoKnownAsLabel: s.alsoKnownAs,
-                      onSelect: _applySearchResult,
-                    ),
-                  ],
                 ],
               ),
             ),
@@ -519,11 +418,11 @@ class _AddressPickerScreenState extends State<AddressPickerScreen> {
           // Sliding it fully off-screen also keeps it from being tapped
           // through the keyboard by accident.
           IgnorePointer(
-            ignoring: _searchFocus.hasFocus,
+            ignoring: false,
             child: AnimatedSlide(
               duration: const Duration(milliseconds: 200),
               curve: Curves.easeOut,
-              offset: _searchFocus.hasFocus ? const Offset(0, 1) : Offset.zero,
+              offset: Offset.zero,
               child: Align(
                 alignment: Alignment.bottomCenter,
                 // Klavye kadar yukari it. `resizeToAvoidBottomInset` bilerek
@@ -912,8 +811,15 @@ class _AddressSearchField extends StatelessWidget {
     required this.loading,
     required this.onSubmit,
     required this.onClear,
+    this.autofocus = false,
+    this.outlined = false,
   });
 
+  final bool autofocus;
+
+  /// A visible 1.5px border that turns brand-coloured on focus — for the
+  /// search sheet, where the field sits on white instead of floating over a map.
+  final bool outlined;
   final TextEditingController controller;
   final FocusNode focusNode;
   final String hint;
@@ -926,14 +832,21 @@ class _AddressSearchField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.white,
+    OutlineInputBorder border(Color color, double width) => OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
-      elevation: 3,
+      borderSide: width == 0
+          ? BorderSide.none
+          : BorderSide(color: color, width: width),
+    );
+    return Material(
+      color: outlined ? Colors.transparent : AppColors.white,
+      borderRadius: BorderRadius.circular(14),
+      elevation: outlined ? 0 : 3,
       shadowColor: AppColors.shadow,
       child: TextField(
         controller: controller,
         focusNode: focusNode,
+        autofocus: autofocus,
         textInputAction: TextInputAction.search,
         onSubmitted: (_) => onSubmit(),
         style: AppText.body,
@@ -942,12 +855,11 @@ class _AddressSearchField extends StatelessWidget {
           hintText: hint,
           hintStyle: AppText.body.copyWith(color: AppColors.textMuted),
           filled: true,
-          fillColor: AppColors.white,
-          contentPadding: const EdgeInsets.symmetric(vertical: 14),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: BorderSide.none,
-          ),
+          fillColor: outlined ? AppColors.neutralGrey : AppColors.white,
+          contentPadding: const EdgeInsets.symmetric(vertical: 15),
+          border: border(AppColors.divider, outlined ? 1.5 : 0),
+          enabledBorder: border(AppColors.divider, outlined ? 1.5 : 0),
+          focusedBorder: border(AppColors.brandSurface, outlined ? 2 : 0),
           prefixIcon: Padding(
             padding: const EdgeInsets.all(12),
             child: loading
@@ -992,12 +904,16 @@ class _AddressSearchField extends StatelessWidget {
 /// address or a dropped pin already is.
 class _AddressSearchResults extends StatelessWidget {
   const _AddressSearchResults({
+    this.maxHeight = 260,
+    this.flat = false,
     required this.results,
     required this.noResultsLabel,
     required this.alsoKnownAsLabel,
     required this.onSelect,
   });
 
+  final double maxHeight;
+  final bool flat;
   final List<GeocodingResult> results;
   final String noResultsLabel;
   final String alsoKnownAsLabel;
@@ -1006,17 +922,19 @@ class _AddressSearchResults extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      constraints: const BoxConstraints(maxHeight: 260),
+      constraints: BoxConstraints(maxHeight: maxHeight),
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: BorderRadius.circular(14),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.shadow.withValues(alpha: 0.18),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
+        boxShadow: flat
+            ? const []
+            : [
+                BoxShadow(
+                  color: AppColors.shadow.withValues(alpha: 0.18),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                ),
+              ],
       ),
       child: results.isEmpty
           ? Padding(
@@ -1086,6 +1004,304 @@ class _AddressSearchResults extends StatelessWidget {
                 );
               },
             ),
+    );
+  }
+}
+
+/// The address search as a bottom sheet at 80% of the screen: a field on top,
+/// the matching real places below. Returns the picked [GeocodingResult].
+///
+/// The backend throttles search to 10 calls a minute, so the query runs a
+/// beat after typing stops, never under three characters, and the same text
+/// is not asked twice.
+class _AddressSearchSheet extends StatefulWidget {
+  const _AddressSearchSheet({required this.geocoder});
+
+  final GeocodingService geocoder;
+
+  @override
+  State<_AddressSearchSheet> createState() => _AddressSearchSheetState();
+}
+
+class _AddressSearchSheetState extends State<_AddressSearchSheet> {
+  final _controller = TextEditingController();
+  final _focus = FocusNode();
+  Timer? _debounce;
+  String _lastQuery = '';
+  List<GeocodingResult> _results = const [];
+  bool _attempted = false;
+  bool _searching = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(_onChanged);
+    _focus.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _controller.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _onChanged() {
+    _debounce?.cancel();
+    final query = _controller.text.trim();
+    setState(() {});
+    if (query.length < 3) {
+      if (_results.isNotEmpty || _attempted) {
+        setState(() {
+          _results = const [];
+          _attempted = false;
+        });
+      }
+      return;
+    }
+    if (query == _lastQuery) return;
+    _debounce = Timer(const Duration(milliseconds: 600), _run);
+  }
+
+  Future<void> _run() async {
+    _debounce?.cancel();
+    final query = _controller.text.trim();
+    if (query.length < 3) return;
+    _lastQuery = query;
+    setState(() {
+      _searching = true;
+      _attempted = true;
+    });
+    final results = await widget.geocoder.search(query);
+    if (!mounted) return;
+    setState(() {
+      _searching = false;
+      _results = results;
+    });
+  }
+
+  void _clear() {
+    _debounce?.cancel();
+    _controller.clear();
+    _lastQuery = '';
+    setState(() {
+      _results = const [];
+      _attempted = false;
+    });
+  }
+
+  /// One of four states: loading, results, "nothing found", or the invitation
+  /// to start typing — each with its own picture so the sheet is never a
+  /// blank rectangle.
+  Widget _body(AppStrings s, bool showResults) {
+    if (showResults && _results.isNotEmpty) {
+      return Padding(
+        key: const ValueKey('results'),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: _AddressSearchResults(
+          maxHeight: double.infinity,
+          flat: true,
+          results: _results,
+          noResultsLabel: s.addressSearchNoResults,
+          alsoKnownAsLabel: s.alsoKnownAs,
+          onSelect: (result) => Navigator.of(context).pop(result),
+        ),
+      );
+    }
+    if (_searching) {
+      return const _SearchSkeleton(key: ValueKey('loading'));
+    }
+    if (showResults) {
+      return _SearchEmptyState(
+        key: const ValueKey('none'),
+        icon: HugeIcons.strokeRoundedSearchRemove,
+        title: s.addressSearchNoResults,
+        hint: s.addressSearchNoResultsHint,
+      );
+    }
+    return _SearchEmptyState(
+      key: const ValueKey('start'),
+      icon: AppIcons.location,
+      title: s.addressSearchStartTitle,
+      hint: s.addressSearchStartHint,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.s;
+    final media = MediaQuery.of(context);
+    final keyboard = media.viewInsets.bottom;
+    // 80% of the screen, but never taller than what the keyboard leaves free.
+    final height = (media.size.height * 0.8).clamp(
+      0.0,
+      media.size.height - keyboard - media.padding.top,
+    );
+    final showResults =
+        _controller.text.trim().isNotEmpty &&
+        (_results.isNotEmpty || (_attempted && !_searching));
+    return Padding(
+      padding: EdgeInsets.only(bottom: keyboard),
+      child: Container(
+        height: height,
+        decoration: const BoxDecoration(
+          color: AppColors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+        ),
+        child: Column(
+          children: [
+            Container(
+              margin: const EdgeInsets.only(top: 10),
+              width: 44,
+              height: 4,
+              decoration: BoxDecoration(
+                color: AppColors.divider,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+              child: _AddressSearchField(
+                controller: _controller,
+                focusNode: _focus,
+                hint: s.addressSearchHint,
+                loading: _searching,
+                onSubmit: _run,
+                onClear: _clear,
+                autofocus: true,
+                outlined: true,
+              ),
+            ),
+            Expanded(
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 180),
+                // The default layout centres a shrink-wrapped list in the
+                // free space, leaving a gap under the field. Pin to the top.
+                layoutBuilder: (current, previous) => Stack(
+                  fit: StackFit.expand,
+                  alignment: Alignment.topCenter,
+                  children: [...previous, ?current],
+                ),
+                child: _body(s, showResults),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Centered picture + two lines of text, for the search sheet's idle and
+/// "nothing found" states.
+class _SearchEmptyState extends StatelessWidget {
+  const _SearchEmptyState({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.hint,
+  });
+
+  final HugeIconData icon;
+  final String title;
+  final String hint;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 96,
+              height: 96,
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppColors.orangeSoft,
+              ),
+              alignment: Alignment.center,
+              child: Container(
+                width: 64,
+                height: 64,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: AppColors.white,
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.orange.withValues(alpha: 0.2),
+                      blurRadius: 14,
+                      offset: const Offset(0, 5),
+                    ),
+                  ],
+                ),
+                alignment: Alignment.center,
+                child: HugeIcon(icon: icon, color: AppColors.orange, size: 30),
+              ),
+            ),
+            const SizedBox(height: 18),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: AppText.h2.copyWith(fontSize: 17),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              hint,
+              textAlign: TextAlign.center,
+              style: AppText.bodyMuted.copyWith(height: 1.4),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Placeholder rows while a search is in flight.
+class _SearchSkeleton extends StatelessWidget {
+  const _SearchSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    Widget bar(double width, double height) => Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: AppColors.divider.withValues(alpha: 0.7),
+        borderRadius: BorderRadius.circular(6),
+      ),
+    );
+    return ListView.separated(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+      itemCount: 5,
+      separatorBuilder: (_, _) => const SizedBox(height: 18),
+      itemBuilder: (_, index) => Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: AppColors.divider.withValues(alpha: 0.7),
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                bar(double.infinity, 13),
+                const SizedBox(height: 8),
+                bar(120.0 + index * 16, 11),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

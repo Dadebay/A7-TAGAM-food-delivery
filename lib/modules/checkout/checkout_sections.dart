@@ -59,97 +59,430 @@ class _AddressCard extends StatelessWidget {
     required this.address,
     required this.strings,
     required this.onTap,
+    required this.isCurrentLocation,
+    required this.locating,
+    required this.hasSaved,
+    required this.onUseLocation,
+    required this.onPickSaved,
   });
 
   final DeliveryAddress? address;
   final AppStrings strings;
   final VoidCallback onTap;
+  final bool isCurrentLocation;
+  final bool locating;
+  final bool hasSaved;
+  final VoidCallback onUseLocation;
+  final VoidCallback onPickSaved;
 
   @override
   Widget build(BuildContext context) {
+    final current = address;
     return _Card(
       padding: EdgeInsets.zero,
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(20),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(20),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _SectionIcon(icon: AppIcons.location, color: AppColors.onBrand),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(strings.deliveryAddressLabel, style: AppText.label),
-                      const SizedBox(height: 6),
-                      if (address == null)
-                        Text(
-                          strings.pickOnMap,
-                          style: AppText.h2.copyWith(fontSize: 16),
-                        )
-                      else ...[
-                        Text(
-                          address!.fullLine(
-                            districtLabel: strings.districtLabel,
-                            houseLabel: strings.houseLabel,
-                          ),
-                          style: AppText.h2.copyWith(fontSize: 16),
-                        ),
-                        if (address!.entrance != null ||
-                            address!.floor != null ||
-                            address!.apartment != null) ...[
-                          const SizedBox(height: 4),
-                          Text(
-                            address!.detailLine(
-                              entranceLabel: strings.entranceLabel,
-                              floorLabel: strings.floorLabel,
-                              apartmentLabel: strings.apartmentLabel,
-                            ),
-                            style: AppText.bodyMuted,
-                          ),
-                        ],
-                        if (address!.note != null) ...[
-                          const SizedBox(height: 6),
-                          Text(
-                            address!.note!,
-                            style: AppText.bodyMuted.copyWith(
-                              fontStyle: FontStyle.italic,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // The address itself — tapping it opens the map to fine-tune.
+          Material(
+            color: Colors.transparent,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(20),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 12, 14),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (address != null)
-                      Text(
-                        strings.changeAddress,
-                        style: AppText.chip.copyWith(
-                          color: AppColors.onBrand,
-                          fontSize: 12,
-                        ),
+                    _SectionIcon(
+                      icon: AppIcons.location,
+                      color: isCurrentLocation
+                          ? AppColors.success
+                          : AppColors.onBrand,
+                      size: 40,
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Wrap, not Row: label + badge wrap onto a second line on
+                          // narrow phones instead of overflowing.
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                strings.deliveryAddressLabel,
+                                style: AppText.label,
+                              ),
+                              if (isCurrentLocation && !locating)
+                                _AddressBadge(
+                                  label: strings.currentLocationBadge,
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          if (locating)
+                            Row(
+                              children: [
+                                const SizedBox(
+                                  width: 14,
+                                  height: 14,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: AppColors.orange,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Flexible(
+                                  child: Text(
+                                    strings.locatingAddress,
+                                    style: AppText.bodyMuted,
+                                  ),
+                                ),
+                              ],
+                            )
+                          else if (current == null)
+                            Text(
+                              strings.pickOnMap,
+                              style: AppText.h2.copyWith(fontSize: 16),
+                            )
+                          else ...[
+                            Text(
+                              current.fullLine(
+                                districtLabel: strings.districtLabel,
+                                houseLabel: strings.houseLabel,
+                              ),
+                              style: AppText.h2.copyWith(
+                                fontSize: 16,
+                                height: 1.3,
+                              ),
+                            ),
+                            if (current.entrance != null ||
+                                current.floor != null ||
+                                current.apartment != null) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                current.detailLine(
+                                  entranceLabel: strings.entranceLabel,
+                                  floorLabel: strings.floorLabel,
+                                  apartmentLabel: strings.apartmentLabel,
+                                ),
+                                style: AppText.bodyMuted,
+                              ),
+                            ],
+                            if (current.note != null) ...[
+                              const SizedBox(height: 6),
+                              Text(
+                                current.note!,
+                                style: AppText.bodyMuted.copyWith(
+                                  fontStyle: FontStyle.italic,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ],
                       ),
-                    const SizedBox(height: 2),
-                    const HugeIcon(
-                      icon: AppIcons.chevronRight,
-                      color: AppColors.textMuted,
-                      size: 18,
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.neutralGrey,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const HugeIcon(
+                            icon: AppIcons.edit,
+                            color: AppColors.onBrand,
+                            size: 14,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            strings.changeAddress,
+                            style: AppText.chip.copyWith(
+                              color: AppColors.onBrand,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
+              ),
+            ),
+          ),
+          const Divider(height: 1, color: AppColors.divider),
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _AddressActionButton(
+                    icon: HugeIcons.strokeRoundedGps01,
+                    label: strings.useMyLocation,
+                    selected: isCurrentLocation,
+                    onTap: locating ? null : onUseLocation,
+                  ),
+                ),
+                if (hasSaved) ...[
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _AddressActionButton(
+                      icon: HugeIcons.strokeRoundedBookmark02,
+                      label: strings.pickFromSaved,
+                      selected: false,
+                      onTap: onPickSaved,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AddressBadge extends StatelessWidget {
+  const _AddressBadge({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: AppColors.successSoft,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        label,
+        style: AppText.chip.copyWith(color: AppColors.success, fontSize: 11),
+      ),
+    );
+  }
+}
+
+class _AddressActionButton extends StatelessWidget {
+  const _AddressActionButton({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final HugeIconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onTap != null;
+    final color = enabled ? AppColors.onBrand : AppColors.textMuted;
+    return Material(
+      color: selected
+          ? AppColors.brandLight.withValues(alpha: 0.35)
+          : AppColors.neutralGrey,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 46),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: selected ? AppColors.brandSurface : AppColors.divider,
+            ),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              HugeIcon(icon: icon, color: color, size: 18),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: AppText.chip.copyWith(color: color, fontSize: 13),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SavedAddressSheet extends StatelessWidget {
+  const _SavedAddressSheet({
+    required this.strings,
+    required this.items,
+    required this.current,
+  });
+
+  final AppStrings strings;
+  final List<SavedAddress> items;
+  final DeliveryAddress? current;
+
+  bool _isSelected(SavedAddress item) =>
+      current != null &&
+      (item.address.point.latitude - current!.point.latitude).abs() < 0.00005 &&
+      (item.address.point.longitude - current!.point.longitude).abs() < 0.00005;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(context).size.height * 0.75,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                margin: const EdgeInsets.only(top: 10),
+                width: 44,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.divider,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(strings.savedAddresses, style: AppText.h2),
+                  ),
+                  if (items.isNotEmpty)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.neutralGrey,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text('${items.length}', style: AppText.chip),
+                    ),
+                ],
+              ),
+            ),
+            if (items.isEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+                child: Text(
+                  strings.savedAddressesEmpty,
+                  style: AppText.bodyMuted,
+                ),
+              )
+            else
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  itemCount: items.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 10),
+                  itemBuilder: (context, index) {
+                    final item = items[index];
+                    final selected = _isSelected(item);
+                    final hasLabel =
+                        item.label != null && item.label!.isNotEmpty;
+                    return Material(
+                      color: selected
+                          ? AppColors.brandLight.withValues(alpha: 0.3)
+                          : AppColors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      child: InkWell(
+                        onTap: () => Navigator.of(context).pop(item),
+                        borderRadius: BorderRadius.circular(16),
+                        child: Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: selected
+                                  ? AppColors.brandSurface
+                                  : AppColors.divider,
+                              width: selected ? 1.5 : 1,
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              _SectionIcon(
+                                icon: AppIcons.location,
+                                color: selected
+                                    ? AppColors.onBrand
+                                    : AppColors.textSecondary,
+                                size: 40,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      hasLabel
+                                          ? item.label!
+                                          : item.address.district,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppText.h2.copyWith(fontSize: 15),
+                                    ),
+                                    if (hasLabel) ...[
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        item.address.district,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppText.bodyMuted,
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              if (selected)
+                                const HugeIcon(
+                                  icon: AppIcons.checkCircle,
+                                  color: AppColors.success,
+                                  size: 24,
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+          ],
         ),
       ),
     );

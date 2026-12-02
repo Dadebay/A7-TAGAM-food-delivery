@@ -170,6 +170,9 @@ abstract class AppStrings {
   String get addressDetailsHide;
   String get addressNoteHint;
   String get addressSearchHint;
+  String get addressSearchStartTitle;
+  String get addressSearchStartHint;
+  String get addressSearchNoResultsHint;
   String get addressSearchNoResults;
   String get addressSearchOrPin;
   String get alsoKnownAs;
@@ -189,6 +192,12 @@ abstract class AppStrings {
   String get keyboardDoneAction;
   String get itemsSummaryLabel;
   String get changeAddress;
+
+  /// Checkout address card: use the phone's position / pick a saved address.
+  String get useMyLocation;
+  String get pickFromSaved;
+  String get locatingAddress;
+  String get currentLocationBadge;
 
   // ─── Orders / history ────────────────────────────────────────
   String get ordersTitle;
@@ -538,6 +547,14 @@ class StringsRu extends AppStrings {
   @override
   String get addressSearchHint => 'Найти адрес';
   @override
+  String get addressSearchStartTitle => 'Найдите адрес доставки';
+  @override
+  String get addressSearchStartHint =>
+      'Введите улицу, микрорайон или ориентир — минимум 3 символа';
+  @override
+  String get addressSearchNoResultsHint =>
+      'Попробуйте другое написание или выберите точку прямо на карте';
+  @override
   String get addressSearchNoResults => 'Ничего не найдено';
   @override
   String get addressSearchOrPin =>
@@ -573,6 +590,14 @@ class StringsRu extends AppStrings {
   String get itemsSummaryLabel => 'Ваш заказ';
   @override
   String get changeAddress => 'Изменить';
+  @override
+  String get useMyLocation => 'Моё местоположение';
+  @override
+  String get pickFromSaved => 'Из сохранённых';
+  @override
+  String get locatingAddress => 'Определяем ваш адрес…';
+  @override
+  String get currentLocationBadge => 'Ваше местоположение';
 
   @override
   String get ordersTitle => 'Мои заказы';
@@ -1054,6 +1079,14 @@ class StringsTm extends AppStrings {
   @override
   String get addressSearchHint => 'Salgyny gözle';
   @override
+  String get addressSearchStartTitle => 'Eltip bermeli salgyny tapyň';
+  @override
+  String get addressSearchStartHint =>
+      'Köçäni, mikroraýony ýa-da ugrukdyryjy ýazyň — iň az 3 harp';
+  @override
+  String get addressSearchNoResultsHint =>
+      'Başga ýazylyşy synap görüň ýa-da nokady göni kartada saýlaň';
+  @override
   String get addressSearchNoResults => 'Hiç zat tapylmady';
   @override
   String get addressSearchOrPin => 'Salgyny gözläň ýa-da kartada nyşan goýuň';
@@ -1087,6 +1120,14 @@ class StringsTm extends AppStrings {
   String get itemsSummaryLabel => 'Sargydyňyz';
   @override
   String get changeAddress => 'Üýtget';
+  @override
+  String get useMyLocation => 'Meniň ýerim';
+  @override
+  String get pickFromSaved => 'Ýatda saklanandan';
+  @override
+  String get locatingAddress => 'Salgyňyz kesgitlenýär…';
+  @override
+  String get currentLocationBadge => 'Siziň ýeriňiz';
 
   @override
   String get ordersTitle => 'Sargytlarym';

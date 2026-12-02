@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:hugeicons/hugeicons.dart';
 
 import '../../core/localization/app_strings.dart';
 import '../../core/models/delivery_address.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_icons.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/app_button.dart';
@@ -84,16 +86,56 @@ Future<CheckoutConfirmResult> showCheckoutConfirmation(
 
 Widget _dialogShell({required Widget child}) => Dialog(
   backgroundColor: AppColors.white,
-  insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+  insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
   child: ConstrainedBox(
-    constraints: const BoxConstraints(maxWidth: 420),
+    constraints: const BoxConstraints(maxWidth: 440),
     child: Padding(
-      padding: const EdgeInsets.fromLTRB(22, 24, 22, 18),
+      padding: const EdgeInsets.fromLTRB(22, 26, 22, 20),
       child: child,
     ),
   ),
 );
+
+/// Halo + disc + icon, the same focal point the update sheet uses, so the
+/// two confirmation steps read as one flow and each has a clear subject.
+class _DialogBadge extends StatelessWidget {
+  const _DialogBadge({required this.icon});
+
+  final HugeIconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Container(
+        width: 84,
+        height: 84,
+        decoration: const BoxDecoration(
+          shape: BoxShape.circle,
+          color: AppColors.orangeSoft,
+        ),
+        alignment: Alignment.center,
+        child: Container(
+          width: 58,
+          height: 58,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: AppColors.white,
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.orange.withValues(alpha: 0.22),
+                blurRadius: 14,
+                offset: const Offset(0, 5),
+              ),
+            ],
+          ),
+          alignment: Alignment.center,
+          child: HugeIcon(icon: icon, color: AppColors.orange, size: 28),
+        ),
+      ),
+    );
+  }
+}
 
 class _AddressConfirmDialog extends StatelessWidget {
   const _AddressConfirmDialog({required this.strings, required this.address});
@@ -114,23 +156,26 @@ class _AddressConfirmDialog extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const _DialogBadge(icon: AppIcons.location),
+          const SizedBox(height: 16),
           Text(
             s.checkoutConfirmAddressTitle,
-            style: AppText.h2,
+            style: AppText.h2.copyWith(fontSize: 20),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 6),
           Text(
             s.checkoutConfirmAddressHint,
-            style: AppText.bodyMuted,
+            style: AppText.bodyMuted.copyWith(height: 1.4),
             textAlign: TextAlign.center,
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 18),
           Container(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: AppColors.cream,
-              borderRadius: BorderRadius.circular(16),
+              color: AppColors.cream.withValues(alpha: 0.6),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: AppColors.brandLight),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -140,14 +185,34 @@ class _AddressConfirmDialog extends StatelessWidget {
                     districtLabel: s.districtLabel,
                     houseLabel: s.houseLabel,
                   ),
-                  style: AppText.body.copyWith(fontWeight: FontWeight.w700),
+                  style: AppText.body.copyWith(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 16,
+                    height: 1.35,
+                  ),
                 ),
                 if (details.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(details, style: AppText.bodyMuted),
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.white,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      details,
+                      style: AppText.chip.copyWith(
+                        color: AppColors.textSecondary,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
                 ],
                 if (address.note != null && address.note!.isNotEmpty) ...[
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 8),
                   Text(
                     address.note!,
                     style: AppText.bodyMuted.copyWith(
@@ -158,16 +223,16 @@ class _AddressConfirmDialog extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 22),
           AppButton(
             label: s.checkoutAddressCorrect,
-            height: 48,
+            height: 50,
             onPressed: () => Navigator.of(context).pop(true),
           ),
           const SizedBox(height: 10),
           AppButton.outline(
             label: s.checkoutChangeAddress,
-            height: 48,
+            height: 50,
             onPressed: () => Navigator.of(context).pop(false),
           ),
         ],
@@ -190,76 +255,150 @@ class _OrderConfirmDialog extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const _DialogBadge(icon: AppIcons.checkCircle),
+          const SizedBox(height: 16),
           Text(
             s.checkoutConfirmOrderTitle,
-            style: AppText.h2,
+            style: AppText.h2.copyWith(fontSize: 20),
             textAlign: TextAlign.center,
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           // Long orders scroll inside the dialog so the buttons stay put on
           // small screens.
           Flexible(
             child: SingleChildScrollView(
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final line in summary.lines)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              '${line.quantity} × ${line.name}',
-                              style: AppText.body,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            Fmt.money(line.total),
-                            style: AppText.body.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
+                    decoration: BoxDecoration(
+                      color: AppColors.neutralGrey,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: AppColors.divider),
                     ),
-                  const Divider(height: 20),
-                  _line(s.deliveryTimeTitle, summary.deliveryTime),
-                  _line(s.deliveryFeeLabel, Fmt.money(summary.deliveryFee)),
+                    child: Column(
+                      children: [
+                        for (final line in summary.lines)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Container(
+                                  constraints: const BoxConstraints(
+                                    minWidth: 30,
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 7,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.white,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(
+                                      color: AppColors.divider,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    '${line.quantity}×',
+                                    textAlign: TextAlign.center,
+                                    style: AppText.chip.copyWith(
+                                      color: AppColors.onBrand,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    line.name,
+                                    style: AppText.body.copyWith(height: 1.3),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  Fmt.money(line.total),
+                                  style: AppText.body.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  _line(
+                    s.deliveryTimeTitle,
+                    summary.deliveryTime,
+                    icon: HugeIcons.strokeRoundedClock01,
+                  ),
+                  _line(
+                    s.deliveryFeeLabel,
+                    Fmt.money(summary.deliveryFee),
+                    icon: HugeIcons.strokeRoundedDeliveryTruck01,
+                  ),
                   if (summary.discount > 0)
                     _line(
                       s.discountLabel,
                       '-${Fmt.money(summary.discount)}',
                       color: AppColors.orange,
+                      icon: HugeIcons.strokeRoundedDiscountTag01,
                     ),
                   if (summary.pointsSpent != null && summary.pointsSpent! > 0)
                     _line(
                       s.checkoutPointsSpentLine,
                       s.pointsValue(summary.pointsSpent!),
                       color: AppColors.goldInk,
+                      icon: HugeIcons.strokeRoundedStar,
                     ),
                   const SizedBox(height: 6),
-                  _line(s.grandTotal, Fmt.money(summary.total), bold: true),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.brandLight.withValues(alpha: 0.4),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            s.grandTotal,
+                            style: AppText.h2.copyWith(fontSize: 16),
+                          ),
+                        ),
+                        Text(
+                          Fmt.money(summary.total),
+                          style: AppText.h2.copyWith(fontSize: 22),
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 20),
           Row(
             children: [
               Expanded(
                 child: AppButton.outline(
                   label: s.checkoutBack,
-                  height: 48,
+                  height: 50,
                   onPressed: () => Navigator.of(context).pop(false),
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
+                flex: 2,
                 child: AppButton(
                   label: s.checkoutConfirmOrder,
-                  height: 48,
+                  height: 50,
                   onPressed: () => Navigator.of(context).pop(true),
                 ),
               ),
@@ -270,19 +409,32 @@ class _OrderConfirmDialog extends StatelessWidget {
     );
   }
 
-  Widget _line(String label, String value, {Color? color, bool bold = false}) {
-    final style = bold ? AppText.h2.copyWith(fontSize: 18) : AppText.body;
+  Widget _line(
+    String label,
+    String value, {
+    Color? color,
+    required HugeIconData icon,
+  }) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Expanded(child: Text(label, style: bold ? style : AppText.bodyMuted)),
+          HugeIcon(
+            icon: icon,
+            color: color ?? AppColors.textSecondary,
+            size: 18,
+          ),
+          const SizedBox(width: 10),
+          Expanded(child: Text(label, style: AppText.bodyMuted)),
           const SizedBox(width: 8),
           Flexible(
             child: Text(
               value,
-              style: style.copyWith(color: color),
+              style: AppText.body.copyWith(
+                color: color,
+                fontWeight: FontWeight.w600,
+              ),
               textAlign: TextAlign.end,
             ),
           ),
