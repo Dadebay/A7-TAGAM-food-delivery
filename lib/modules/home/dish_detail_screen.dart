@@ -29,9 +29,12 @@ import 'widgets/dish_photo_gallery.dart';
 /// scroll through, and that wants a real screen with its own back button
 /// and scroll position — not a sheet fighting the keyboard for height.
 class DishDetailScreen extends StatefulWidget {
-  const DishDetailScreen({super.key, required this.dish});
+  const DishDetailScreen({super.key, required this.dish, this.categoryId});
 
   final Dish dish;
+
+  /// The category it was opened from — see [Dish.isOrderableIn].
+  final String? categoryId;
 
   @override
   State<DishDetailScreen> createState() => _DishDetailScreenState();
@@ -279,6 +282,9 @@ class _DishDetailScreenState extends State<DishDetailScreen> {
               SliverToBoxAdapter(
                 child: _RelatedDishes(
                   dish: dish,
+                  categoryId: dish.inCategory(widget.categoryId)
+                      ? widget.categoryId!
+                      : dish.categoryId,
                   catalog: catalog,
                   title: s.moreFromCategory,
                 ),
@@ -289,17 +295,18 @@ class _DishDetailScreenState extends State<DishDetailScreen> {
             ],
           ),
 
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: _AddToCartBar(
-              dish: dish,
-              variant: _selectedVariant,
-              quantity: _quantity,
-              note: _note,
+          if (dish.isOrderableIn(widget.categoryId))
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: _AddToCartBar(
+                dish: dish,
+                variant: _selectedVariant,
+                quantity: _quantity,
+                note: _note,
+              ),
             ),
-          ),
         ],
       ),
     );
@@ -429,18 +436,20 @@ class _VariantPicker extends StatelessWidget {
 class _RelatedDishes extends StatelessWidget {
   const _RelatedDishes({
     required this.dish,
+    required this.categoryId,
     required this.catalog,
     required this.title,
   });
 
   final Dish dish;
+  final String categoryId;
   final CatalogProvider catalog;
   final String title;
 
   @override
   Widget build(BuildContext context) {
     final related = catalog
-        .forCategory(dish.categoryId)
+        .forCategory(categoryId)
         .where((d) => d.id != dish.id)
         .toList();
     if (related.isEmpty) return const SizedBox.shrink();
@@ -460,6 +469,7 @@ class _RelatedDishes extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: DishGrid(
             dishes: related,
+            categoryId: categoryId,
             strings: context.s,
             onToggleFavorite: catalog.toggleFavorite,
           ),

@@ -287,6 +287,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                                 child: DishGrid(
                                   dishes: catalog.forCategory(_category),
+                                  categoryId: _category,
                                   strings: s,
                                   onToggleFavorite: catalog.toggleFavorite,
                                 ),
@@ -300,6 +301,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                               child: DishGrid(
                                 dishes: catalog.forCategory(_category),
+                                categoryId: _category,
                                 strings: s,
                                 onToggleFavorite: catalog.toggleFavorite,
                               ),
@@ -456,6 +458,7 @@ class _HomeCategoryShelf extends StatelessWidget {
           // much more there is.
           DishGrid(
             dishes: dishes,
+            categoryId: category.id,
             strings: strings,
             onToggleFavorite: onToggleFavorite,
             maxItems: _previewCount(context),

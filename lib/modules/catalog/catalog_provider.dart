@@ -179,7 +179,7 @@ class CatalogProvider extends ChangeNotifier {
     if (categoryId == 'popular') {
       list = list.where((d) => d.hasDiscount).toList();
     } else if (categoryId != null) {
-      list = list.where((d) => d.categoryId == categoryId).toList();
+      list = list.where((d) => d.inCategory(categoryId)).toList();
     }
     if (_query.isEmpty) return list;
     final q = _query.toLowerCase();
@@ -235,8 +235,7 @@ class CatalogProvider extends ChangeNotifier {
     final categories =
         _categories
             .where(
-              (category) =>
-                  _dishes.any((dish) => dish.categoryId == category.id),
+              (category) => _dishes.any((dish) => dish.inCategory(category.id)),
             )
             .toList()
           ..shuffle(_homeRandom);
@@ -244,7 +243,7 @@ class CatalogProvider extends ChangeNotifier {
     _homeDishes = {
       for (final category in categories)
         category.id: (List<Dish>.from(
-          _dishes.where((dish) => dish.categoryId == category.id),
+          _dishes.where((dish) => dish.inCategory(category.id)),
         )..shuffle(_homeRandom)),
     };
   }

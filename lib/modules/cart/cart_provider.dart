@@ -106,7 +106,7 @@ class CartProvider extends ChangeNotifier {
         final dish = byId[entry['dishId']];
         // Off the menu since: the line is dropped rather than restored as
         // something the kitchen can no longer make.
-        if (dish == null) continue;
+        if (dish == null || !dish.isOrderable) continue;
         final variantId = entry['variantId'];
         final variant = variantId == null
             ? null
@@ -157,6 +157,7 @@ class CartProvider extends ChangeNotifier {
   /// defensive invariant for all entry points; the detail UI keeps the action
   /// disabled before an unselected variant is possible in normal use.
   bool add(Dish dish, {DishVariant? variant, int quantity = 1, String? note}) {
+    if (!dish.isOrderable) return false;
     if (dish.hasVariants && (variant == null || !variant.isActive)) {
       return false;
     }

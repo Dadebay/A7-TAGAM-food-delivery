@@ -24,12 +24,37 @@ class Dish {
     this.variantLabel,
     this.variants = const [],
     this.imageUrls = const [],
+    this.mainCategoryOrderable = true,
+    this.extraCategories = const {},
   });
 
   final String id;
   final String name;
   final String description;
   final double price;
+
+  /// False when [categoryId] is a view-only category: its dishes are shown
+  /// there without add-to-cart.
+  final bool mainCategoryOrderable;
+
+  /// Other categories that also list this dish, by id → whether it can be
+  /// ordered from there.
+  final Map<String, bool> extraCategories;
+
+  bool inCategory(String? id) =>
+      id == categoryId || extraCategories.containsKey(id);
+
+  /// Whether the dish can be ordered at all — the server's own rule. Enough
+  /// where the customer is not inside a category (search, favorites).
+  bool get isOrderable =>
+      mainCategoryOrderable || extraCategories.containsValue(true);
+
+  /// Whether to offer add-to-cart to a customer browsing category [id].
+  bool isOrderableIn(String? id) {
+    if (!inCategory(id)) return isOrderable;
+    return id == categoryId ? mainCategoryOrderable : extraCategories[id]!;
+  }
+
   final String categoryId;
   final String? imageUrl;
 

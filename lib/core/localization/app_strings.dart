@@ -217,6 +217,7 @@ abstract class AppStrings {
   String get orderCancelFailedMessage;
   String get orderCancelTooLateMessage;
   String get orderPlaceFailedMessage;
+  String get viewOnlyDishInCart;
   String get promoCodeUnavailable;
   String get promoCodeLimitReached;
 
@@ -638,6 +639,9 @@ class StringsRu extends AppStrings {
   @override
   String get orderPlaceFailedMessage =>
       'Не удалось оформить заказ. Попробуйте ещё раз.';
+  @override
+  String get viewOnlyDishInCart =>
+      'В корзине есть блюдо только для просмотра. Уберите его, чтобы оформить заказ.';
   @override
   String get promoCodeUnavailable => 'Промокод недействителен или истёк';
   @override
@@ -1168,6 +1172,9 @@ class StringsTm extends AppStrings {
   @override
   String get orderPlaceFailedMessage =>
       'Sargyt bermek başartmady. Täzeden synanyşyň.';
+  @override
+  String get viewOnlyDishInCart =>
+      'Sebetde diňe görmek üçin tagam bar. Sargyt etmek üçin ony aýyryň.';
   @override
   String get promoCodeUnavailable => 'Promokod nädogry ýa-da möhleti geçen';
   @override

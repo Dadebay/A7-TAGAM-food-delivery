@@ -67,6 +67,7 @@ class _CategoryDishesScreenState extends State<CategoryDishesScreen> {
             padding: const EdgeInsets.fromLTRB(8, 0, 8, 0),
             child: DishGrid(
               dishes: dishes,
+              categoryId: widget.categoryId,
               strings: s,
               onToggleFavorite: catalog.toggleFavorite,
               // This grid *is* the page — nothing above it scrolls, so it has

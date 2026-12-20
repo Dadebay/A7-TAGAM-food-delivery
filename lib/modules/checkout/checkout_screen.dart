@@ -633,6 +633,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       'The delivery window is no longer available; choose another time today' =>
         s.deliverySlotExpired,
       'Both delivery window times are required' => s.deliverySlotExpired,
+      'One or more products are view-only and cannot be ordered in the app' =>
+        s.viewOnlyDishInCart,
       'Promo code is unavailable' => s.promoCodeUnavailable,
       'Promo code usage limit reached' => s.promoCodeLimitReached,
       'Promo code was just exhausted' => s.promoCodeUnavailable,

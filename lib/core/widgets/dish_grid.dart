@@ -18,6 +18,7 @@ class DishGrid extends StatefulWidget {
     required this.dishes,
     required this.strings,
     required this.onToggleFavorite,
+    this.categoryId,
     this.maxItems,
     this.animate = true,
     this.scrollable = false,
@@ -26,6 +27,10 @@ class DishGrid extends StatefulWidget {
   final List<Dish> dishes;
   final AppStrings strings;
   final void Function(Dish) onToggleFavorite;
+
+  /// The category being browsed, if any — a dish listed in several is only
+  /// orderable from some of them. See [Dish.isOrderableIn].
+  final String? categoryId;
 
   /// Caps how many cards this grid lays out. A home shelf is a taste of a
   /// category, not the whole of it — the header row next to it already leads
@@ -167,9 +172,13 @@ class _DishGridState extends State<DishGrid> {
   Widget _buildCard(BuildContext context, Dish dish, int index) {
     final card = DishCard(
       dish: dish,
-      onTap: () => Navigator.of(
-        context,
-      ).push(MaterialPageRoute(builder: (_) => DishDetailScreen(dish: dish))),
+      categoryId: widget.categoryId,
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) =>
+              DishDetailScreen(dish: dish, categoryId: widget.categoryId),
+        ),
+      ),
       onToggleFavorite: () => widget.onToggleFavorite(dish),
     );
     if (!widget.animate || !_withinEntrance) return card;

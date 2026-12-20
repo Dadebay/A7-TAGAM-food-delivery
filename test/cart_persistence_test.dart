@@ -96,4 +96,24 @@ void main() {
       expect(jsonDecode(prefs.getString('cart.items')!), isEmpty);
     },
   );
+
+  test('a view-only dish is neither added nor restored', () async {
+    final prefs = await SharedPreferences.getInstance();
+    final banquet = Dish(
+      id: 'kebab',
+      name: 'Banquet',
+      description: '',
+      price: 300,
+      categoryId: 'new-year',
+      mainCategoryOrderable: false,
+    );
+    // Saved while the category could still be ordered.
+    CartProvider(prefs: prefs).add(kebab);
+
+    final cart = CartProvider(prefs: prefs)..restore([banquet]);
+
+    expect(cart.items, isEmpty);
+    expect(cart.add(banquet), isFalse);
+    expect(cart.items, isEmpty);
+  });
 }

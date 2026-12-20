@@ -93,7 +93,7 @@ class CatalogRepository {
       await _demoDelay();
       return MockData.dishesForCafe(
         cafeId,
-      ).where((dish) => dish.categoryId == categoryId).toList();
+      ).where((dish) => dish.inCategory(categoryId)).toList();
     }
     final response = await _api.get(
       ApiPaths.products,
@@ -133,6 +133,14 @@ class CatalogRepository {
         // filled it from the API — only the demo catalogue did.
         prepMinutes: (json['preparationMinutes'] as num?)?.toInt(),
         loyaltyPoints: json['loyaltyPoints'] as num?,
+        extraCategories: {
+          for (final extra in json['extraCategories'] as List? ?? const [])
+            extra['id'].toString(): extra['isOrderable'] as bool? ?? true,
+        },
+        mainCategoryOrderable:
+            (json['category'] as Map<String, dynamic>?)?['isOrderable']
+                as bool? ??
+            true,
       );
     }).toList();
     assert(() {

@@ -31,9 +31,13 @@ class DishCard extends StatelessWidget {
     required this.dish,
     required this.onTap,
     required this.onToggleFavorite,
+    this.categoryId,
   });
 
   final Dish dish;
+
+  /// See [DishGrid.categoryId].
+  final String? categoryId;
   final VoidCallback onTap;
   final VoidCallback onToggleFavorite;
 
@@ -147,14 +151,16 @@ class DishCard extends StatelessWidget {
                           ],
                         ),
                       ),
-                      const SizedBox(width: 6),
-                      _QuickAdd(
-                        dish: dish,
-                        onOpenDetail: () {
-                          AnalyticsService.instance.dishTapped(dish);
-                          onTap();
-                        },
-                      ),
+                      if (dish.isOrderableIn(categoryId)) ...[
+                        const SizedBox(width: 6),
+                        _QuickAdd(
+                          dish: dish,
+                          onOpenDetail: () {
+                            AnalyticsService.instance.dishTapped(dish);
+                            onTap();
+                          },
+                        ),
+                      ],
                     ],
                   ),
                 ),

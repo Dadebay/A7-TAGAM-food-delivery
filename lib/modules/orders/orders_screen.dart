@@ -11,6 +11,7 @@ import '../../core/widgets/delivery_loader.dart';
 import '../auth/auth_provider.dart';
 import '../auth/login_screen.dart';
 import '../cart/cart_provider.dart';
+import '../catalog/catalog_provider.dart';
 import '../shell/tab_switcher.dart';
 import 'order_detail_screen.dart';
 import 'order_provider.dart';
@@ -32,7 +33,14 @@ class _OrdersScreenState extends State<OrdersScreen> {
 
   void _reorder(CustomerOrder order) {
     final cart = context.read<CartProvider>();
+    // A historical line does not say whether its dish is view-only now; the
+    // live menu does. Dishes of another cafe are left to the server to refuse.
+    final viewOnly = {
+      for (final dish in context.read<CatalogProvider>().dishes)
+        if (!dish.isOrderable) dish.id,
+    };
     for (final item in order.items) {
+      if (viewOnly.contains(item.dish.id)) continue;
       cart.add(
         item.dish,
         variant: item.variant,
